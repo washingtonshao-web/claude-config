@@ -73,7 +73,7 @@ Refer to my PCs by their nicknames — home, amd, work, laptop — in replies, t
 | work | WIN-SRN4BNNK79B | win-srn |
 | laptop | LAPTOP | laptop |
 
-Servers keep their short names: Tencent Tokyo (static-sites-prod, the falconshire.com sites server; its SSH aliases and some file names still say aws, from when it was on AWS), Oregon (gcp-free), Google Tokyo (gcp-tokyo), Bunnynook (bunnynook). "AWS" means only the real AWS account (the AWS Tokyo proxy node), never the sites server.
+Servers keep their short names: Tencent Tokyo (static-sites-prod, the falconshire.com sites server; its SSH aliases and some file names still say aws, from when it was on AWS), Oregon (gcp-free), Tokyo (gcp-tokyo), Tencent (bunnynook).
 The list follows host_aliases in ai-config sync/config.json; if the two differ, that file wins.
 
 Execution

@@ -106,7 +106,7 @@ Notion and Dropbox: only when I ask, for that session.
 Use the Travel Planner MCP when travel trip planning is requested.
 
 Contacting Anthropic or OpenAI
-Never contact their servers unless I ask in chat. Without my permission, do not probe their endpoints or auth hosts, test or rotate keys and sessions, query models, quotas or usage, start test runs of `claude -p`, Codex or GPT, sign in or out, switch accounts, or send feedback. If their service looks broken (auth error, 429, outage), stop and tell me what you would check. Allowed: this session's own tools (Artifacts, subagents) and the model calls a model or skill I asked for needs (e.g. codex-gpt when I ask for GPT).
+Use GPT (codex-gpt) and Claude models freely for work: reviews, judges, second opinions. Ask first before probing endpoints, testing or rotating keys, signing in or out, or switching accounts.
 
 Permission blocks
 - If a permission or safety check denies a call, try another route first.

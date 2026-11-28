@@ -12,7 +12,7 @@ the right edge, page/console errors, failed requests, broken images, low-contras
 tap targets under 44px and inputs under 16px on phones, Microsoft YaHei used without a fallback, and the fonts
 Chromium actually rendered (any SimSun/宋体 fallback is a hard failure; three or more text faces is flagged).
 Phone views run in WebKit (Safari's engine) at iPhone 18 Pro Max size; "gated" means the URL
-redirected to the Falconshire login: rerun with --login (a fresh login signed by the AWS host through the
+redirected to the Falconshire login: rerun with --login (a fresh login signed by the sites host through the
 static-sites-prod SSH key, see falcon_login.py; falls back to ~/.claude/playwright-profile), or shoot the local build.
 AI tells are warnings under "aiTells" (never a hard failure): gradient text, tracked caps, eyebrows, 01/02 labels, side stripes, flat type scale, gray on color, em-dash density, emoji icons, >3 card radii.
 Prints a JSON report; exit code 1 when a hard check fails (overflow, errors, broken images).
@@ -347,7 +347,7 @@ def contact_sheet(shots: dict[str, Path], dest: Path) -> None:
 
 
 def login_state(p, report):
-    """A fresh Falconshire login signed by the AWS host (falcon_login.py); the saved profile only as fallback."""
+    """A fresh Falconshire login signed by the sites host (falcon_login.py); the saved profile only as fallback."""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from falcon_login import storage_state

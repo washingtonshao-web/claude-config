@@ -43,7 +43,7 @@ Git
 - Dated folders in E:\Claude are workspaces; repos live only in E:\Claude\repos\<name> (Codex: E:\codex\repos\<name>).
 - Pull before working; commit and push before finishing. Never force-push main.
 - Stage only your own files. End commits with `Agent: claude` or `Agent: codex`.
-- No repos in Dropbox; files over ~10 MB go to the AWS host or GitHub Releases.
+- No repos in Dropbox; files over ~10 MB go to the sites server (Tencent Tokyo) or GitHub Releases.
 Sites
 - Slug = repo name, no claude-/codex- prefix; either AI may publish any site.
 - Commit before publishing. One-off pages live in <slug>/ of repo `pages`; after a Publisher-connector publish run `python E:\Claude\sites\pages_commit.py <slug> <file> --owner <claude|codex>`.
@@ -73,7 +73,7 @@ Refer to my PCs by their nicknames — home, amd, work, laptop — in replies, t
 | work | WIN-SRN4BNNK79B | win-srn |
 | laptop | LAPTOP | laptop |
 
-Servers keep their short names: AWS (static-sites-prod), Oregon (gcp-free), Tokyo (gcp-tokyo), Tencent (bunnynook).
+Servers keep their short names: Tencent Tokyo (static-sites-prod, the falconshire.com sites server; its SSH aliases and some file names still say aws, from when it was on AWS), Oregon (gcp-free), Google Tokyo (gcp-tokyo), Bunnynook (bunnynook). "AWS" means only the real AWS account (the AWS Tokyo proxy node), never the sites server.
 The list follows host_aliases in ai-config sync/config.json; if the two differ, that file wins.
 
 Execution

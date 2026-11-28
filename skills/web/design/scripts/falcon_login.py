@@ -6,7 +6,7 @@
     python falcon_login.py --text URL      # print the page's visible text (reading a protected page)
         [--storage KEY=VALUE]              # localStorage before load, e.g. a site's own PIN unlock (health: hr-unlock)
 
-The sites host signs the cookies (`falconshire-ops login-cookies`, root-only secret): the shared site
+The AWS host signs the cookies (`falconshire-ops login-cookies`, root-only secret): the shared site
 password, the Personal and Private Library collections, and every site with its own password. No
 password is typed and no cookie value is printed. Each issue is logged on the host (syslog tag
 falconshire-ops). shoot.py --login calls fetch_cookies() directly, so screenshots never need the profile.

@@ -49,7 +49,7 @@ The kit at `E:\Claude\sites\_kit` (`v1.css`, `v1.js`, `styles/editorial.css`, `m
 | Fonts | One system sans everywhere: Segoe UI / -apple-system for Latin, Microsoft YaHei UI / PingFang SC for Chinese. Headlines bold 700 (never 900: Latin Black next to CJK Bold looks uneven). Georgia serif only on English pages. No Chinese serif and no web fonts: Windows has no CJK serif, so the stack falls to SimSun |
 | Density | Medium: prose alternates with charts. Desktop uses the width (side TOC, two-up charts); phone is one column |
 | Annotation | Every chart: a conclusion title plus 1–2 short notes with leader lines on the points that matter |
-| Interaction | Reports are static with hover tooltips; atlases get filters and switches; motion only when it explains something |
+| Interaction | As interactive as the content allows (decided 2026-12-05). On a web page, a mark that stands for one person, company, place or item (a chart dot or bar, a map region, a table row) opens its detail on click or tap: a card beside the mark or a panel under the chart, with the chosen mark highlighted and a sensible one already open, because I want to open whatever I am looking at. Hover tooltips are an extra, never the only way in. Atlases also get filters and switches; motion only when it explains something |
 | Office files | Slides and Word use the same system (white page, copper rule, same palette, conclusion titles) |
 
 ## Rules for every page

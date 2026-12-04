@@ -14,7 +14,7 @@ The dataviz skill decides chart form, marks and interaction. This file decides t
 - Hairline grid in one direction only; no chart border; no background fill.
 - Thousands separators; the same decimals within one chart; negative changes in red, positive in the accent.
 - Source line under every chart, 12px, muted.
-- Hover tooltip on interactive charts; the static reading must not depend on it.
+- On a web page, a mark that stands for one entity is clickable and opens that entity's card or a detail panel under the chart (`SKILL.md`, Interaction). Small dots are hard to hit: let a click take the nearest mark within about 24px, and give the panel previous / next buttons. The hover tooltip stays as a preview; the static reading must not depend on either.
 
 ## Styles
 Pick the style for the whole deliverable, not per chart.

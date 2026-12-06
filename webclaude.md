@@ -51,6 +51,7 @@ Sites
 Skills for all three agents
 - Write a skill once in ai-config `skills/shared/<name>/`, with agent-specific steps in `references/claude.md`, `references/codex.md` or `references/antigravity.md`. A single-agent skill goes in `skills/claude/`, `skills/codex/` or `skills/antigravity/` and in `not_shared_skills` (sync/config.json).
 - Write skills and similar rule files as concise, general guidance: principles, reasons and adjustable defaults, not one project's names, codes or examples. Fix a one-off mistake in its project (qc ledger or STATE.md); promote it to a skill only when it recurs elsewhere or I call it general, and then as a default with its reason, never a hard ban that shuts out better options.
+- Phones: when creating or substantially changing a skill, decide whether I'd use it from the ChatGPT or Gemini phone apps (text-only work such as writing, replies and visual rules, not work that needs a PC or server). If so, add it to `phone_skills` in sync/config.json (a shorter `PHONE-SKILL.md` when the full skill depends on PC tools); the sync uploads changed ones. Ask me only when unsure.
 - Rarely used skills: ai-config `skills/on-demand/<name>/SKILL.md`; read it when I name one.
 - Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.
 - HyperFrames music: make it with the google-gen skill (Flow Music) before HeyGen or stock music.

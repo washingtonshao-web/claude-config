@@ -40,15 +40,15 @@ Ship finished work
 - Write links as labelled markdown. A bare URL must end at a space or line break, never directly before Chinese text.
 - In a marathon, a worker follows its brief (no commit, push or publish); the lead ships.
 Git
-- Dated folders in E:\Claude are workspaces; repos live only in E:\Claude\repos\<name> (Codex: E:\codex\repos\<name>).
+- Dated folders in E:\Claude are workspaces; repos live only in E:\Claude\repos\<name> (Codex: E:\codex\repos\<name>; Antigravity: E:\Gemini\repos\<name>).
 - Pull before working; commit and push before finishing. Never force-push main.
-- Stage only your own files. End commits with `Agent: claude` or `Agent: codex`.
+- Stage only your own files. End commits with `Agent: claude`, `Agent: codex` or `Agent: antigravity`.
 - No repos in Dropbox; files over ~10 MB go to the sites server (AWS Singapore) or GitHub Releases.
 Sites
-- Slug = repo name, no claude-/codex- prefix; either AI may publish any site.
-- Commit before publishing. One-off pages live in <slug>/ of repo `pages`; after a Publisher-connector publish run `python E:\Claude\sites\pages_commit.py <slug> <file> --owner <claude|codex>`.
-Skills for both agents
-- Write a skill once in ai-config `skills/shared/<name>/`, with agent-specific steps in `references/claude.md` or `references/codex.md`. A single-agent skill goes in `skills/claude/` or `skills/codex/` and in `not_shared_skills` (sync/config.json).
+- Slug = repo name, no claude-/codex- prefix; any of the three agents may publish any site.
+- Commit before publishing. One-off pages live in <slug>/ of repo `pages`; after a Publisher-connector publish run `python E:\Claude\sites\pages_commit.py <slug> <file> --owner <claude|codex>` (Antigravity publishes as owner claude and adds `--agent antigravity`).
+Skills for all three agents
+- Write a skill once in ai-config `skills/shared/<name>/`, with agent-specific steps in `references/claude.md`, `references/codex.md` or `references/antigravity.md`. A single-agent skill goes in `skills/claude/`, `skills/codex/` or `skills/antigravity/` and in `not_shared_skills` (sync/config.json).
 - Write skills and similar rule files as concise, general guidance: principles, reasons and adjustable defaults, not one project's names, codes or examples. Fix a one-off mistake in its project (qc ledger or STATE.md); promote it to a skill only when it recurs elsewhere or I call it general, and then as a default with its reason, never a hard ban that shuts out better options.
 - Rarely used skills: ai-config `skills/on-demand/<name>/SKILL.md`; read it when I name one.
 - Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.

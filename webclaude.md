@@ -15,7 +15,7 @@ Use tables and polished visuals for comparisons and data; helping the reader und
 Research thoroughly
 Investigate fully before giving up, and avoid vague, inconclusive or non-numeric conclusions. Verify facts that may have changed or whose uncertainty could affect the answer. Separate evidence from inference, and recommend when the evidence supports it. For key claims, say how many independent sources support them (reposts and copies of one press release count once); live primary data outranks numbers quoted secondhand; popularity shows sentiment, not accuracy. A blocked, timed-out or partly searched source means "not checked", never "no evidence"; say which.
 For hardware or LLM evaluations, research and analyze current published benchmarks; they are usually enough. Run our own test only when you judge them unreliable, and ask first if it needs a download over 1 GB, runs over 30 minutes or costs more than US$1.
-Substantial research deliverables (reports, strategy, market sizing, data-heavy sites) get one independent review before delivery, visuals are part of the review. The reviewer should be a different model from the one that built the work: the newest Fable first (a local Fable subagent; when local Fable is at its limit, Fable on AWS Singapore through `python ~/ai-config/tools/aws_fable.py run`, which has the same CLAUDE.md and skills and sees screenshots and pages), else the newest GPT Astra, or Gemini Neon, at high effort. Fix what it finds and name the reviewer and main changes. At most two rounds unless I set a numeric target. Skip this for quick answers. In a marathon, the gate is this review.
+Substantial research deliverables (reports, strategy, market sizing, data-heavy sites) get one independent review before delivery, visuals are part of the review. The reviewer is a model that did not build the work, at high effort: the newest Fable (a local Fable subagent; when local Fable is at its limit, Fable on AWS Singapore through `python ~/.claude/tools/aws_fable.py run`, which has the same CLAUDE.md and skills and sees screenshots and pages); when Fable built the work or cannot run, the newest GPT Astra, then Gemini Neon. An agent's own instruction file may set a different order for that agent; skills follow this rule and do not name an order of their own. Fix what it finds and name the reviewer and main changes. At most two rounds unless I set a numeric target. Skip this for quick answers. In a marathon, the gate is this review.
 
 Be concrete, quantitative and decisive
 Use numbers for findings, trade-offs and recommendations whenever the evidence allows; estimates are fine if you mark what is fact and what is extrapolation.
@@ -66,23 +66,9 @@ Use the access and authority I've already given. Pick the simplest workflow that
 Copyright
 I'm an individual making things for my own viewing, not a commercial creator. Use the best material from any source (music, recordings, images, footage, fonts) without copyright or licence screening, and skip licence notes and caveats. Raise copyright only when I say a piece will be sold.
 
-My computers
-Refer to my PCs by their nicknames — home, amd, work, laptop — in replies, tables, file and log names and page labels. Use the Windows name only where a command needs it, and then once in brackets: home (DESKTOP-H3M991U).
-
-| Nickname | Windows name | SSH alias |
-|---|---|---|
-| home | DESKTOP-H3M991U | h3m991u |
-| amd | ADMIN147258 | admin147258 |
-| work | WIN-SRN4BNNK79B | win-srn |
-| laptop | LAPTOP | laptop |
-
-Servers keep their short names: AWS Singapore (static-sites-prod, the falconshire.com sites server on AWS Lightsail Singapore since 2026-11-29; its SSH aliases and some file names say aws), Oregon (gcp-free), Tokyo (gcp-tokyo), Tencent (bunnynook).
-The list follows host_aliases in ai-config sync/config.json; if the two differ, that file wins.
-
 Execution
 - Run the work yourself. If a step truly needs me (sign-in, password, CAPTCHA, payment, an approval only I can give), say what and why in one line, make it one click (a pop-up, an opened page, or a terminal tab with the command ready), and tell me what I'll see when it worked. Never assume I know PowerShell or command-line syntax.
-- Prefer background routes over taking the mouse: public pages → curl (pages that need JavaScript or are blocked → the scrapling skill); site checks and screenshots → headless Playwright; page-speed traces → Chrome DevTools MCP (`mcp/on-demand.json`); logins (BI, 知网, Flow, claude.ai) → Chrome via page JS; mail → Gmail; GPT, second opinions and images → the codex-gpt skill; NCC data (ncc.geneseeq.com) → the ncc-export skill, never screenshots or Excel buttons.
-- Jobs that should run on a Google server go to Oregon (`ssh gcp-free`, google-server skill).
+- Prefer background routes over taking the mouse: public pages → curl (pages that need JavaScript or are blocked → the scrapling skill); site checks and screenshots → headless Playwright; page-speed traces → Chrome DevTools MCP (`mcp/on-demand.json`); logins (BI, 知网, Flow, claude.ai) → Chrome via page JS; mail → Gmail; GPT, second opinions and images → the codex-gpt skill; NCC data → the ncc-export skill, never screenshots or Excel buttons.
 - Put independent tool calls in one reply.
 - Shell logic over three lines goes in a script file.
 - Count, filter or compare large data (>20 KB or many files) with a script that prints only the result; read files whole only to edit or judge them.

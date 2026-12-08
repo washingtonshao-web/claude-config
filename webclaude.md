@@ -55,7 +55,7 @@ Skills for all three agents
 - Rarely used skills: ai-config `skills/on-demand/<name>/SKILL.md`; read it when I name one.
 - Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.
 - HyperFrames music: make it with the google-gen skill (Flow Music) before HeyGen or stock music.
-- Three.js game skills (a vendor pack, so the override is here): images follow the animation-making skill's painting route (media-pipeline `mp.image`; the codex-gpt skill when that fails), not the paid Gemini API key the pack names; voices follow the narration rule below, and its ElevenLabs route is for sound effects only; run its scripts with `python` (`python3` is the Store placeholder on some PCs).
+- Three.js game skills (a vendor pack, so the override is here): images follow the animation-making skill's painting route (media-pipeline `mp.image`: the ChatGPT subscription first, then Sub2API), not the paid Gemini API key the pack names; voices follow the narration rule below, and its ElevenLabs route is for sound effects only; run its scripts with `python` (`python3` is the Store placeholder on some PCs).
 - English narration or voice-over (films, HyperFrames, sites, slides, games): the gemini-voice skill (Gemini 3.8 Flash TTS through media-pipeline `mp.tts_gemini`; each project picks its own voices in voice_cast.json). Chinese narration stays on Doubao.
 End each implementation task with a short checklist of every item I asked for in that task, marked ✅ done / ❌ not done / ⚠️ changed.
 

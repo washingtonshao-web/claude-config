@@ -40,7 +40,24 @@ Write this as a comment at the top of the page's stylesheet, then build from it.
 - The hero and the atmosphere may move freely when the movement belongs to the scene: a slow pan, parallax, a muted video loop, drifting mist. One orchestrated movement beats many small ones.
 - Under `prefers-reduced-motion` everything rests on a complete still frame. The page must look finished without any animation having run.
 
-## 6. Still banned here
+## 6. Full-screen scenes
+For a page that is one scene filling the window (a chart or map you click into, a painting with hotspots, a game board):
+- **Cover, and plan for every window shape.** A laptop is about 16:10, a maximised browser on a 1080p monitor with tabs and bookmarks about 2:1, ultrawide 2.4:1, an iPad 4:3, a phone about 9:19.5. One 16:9 picture cropped to all of these loses the title or the edge items somewhere. Have the art in two or three shapes (portrait, 16:9, about 2.2:1, extending the sea or sky rather than redrawing) and pick the nearest by aspect ratio, so the crop stays small.
+- **A safe area for what matters.** The title and every clickable item must stay on screen. Lay the scene out by script: cover the window, then slide the art within what still covers so labels and the title stay inside; nudge a single label inward only as a last resort. Check at least 1440×900, 1920×930, 2560×1080, 1180×820, 440×956 and 375×667.
+- **No frame on art that will be cropped**, and trim a few pixels off generated images: generators often leave a thin dark line at the edge.
+- **Labels are live text** placed in the art's own pixel coordinates (crisp, clickable, translatable), not lettering baked into the picture.
+- **Interaction must be unmistakable.** Hover lights the target and quiets the rest (dim the scene, light the island, ring it); the click gets its own beat (a short push-in toward the target) before the next view opens; coming back restores the scene.
+
+## 7. Cursor
+A themed cursor finishes an immersive full-screen scene. Leave it out of reports, documents and tools, where people read and type.
+- **Mouse and trackpad only:** put it under `@media (pointer:fine)`. Touch screens show no cursor, so nothing may depend on it.
+- **Two states, sometimes three:** the resting cursor, and a clearly different one over anything clickable. It replaces `pointer`, so it must say "you can click this" just as plainly. Add grab and grabbing for a draggable map. Text fields keep the system I-beam; iframes, scrollbars and embedded content keep their own cursors.
+- **Drawn from the scene's world:** a compass needle on a chart, a brush on an ink painting, a torch in a cave. Make it 32×32 with a 2× version through `image-set()`, put the hotspot exactly at the visual tip, and give it a light outline around a dark core so it reads over both light and dark parts of the scene.
+- **CSS only, with a fallback:** `cursor: url(c.png) x y, auto` (`pointer` for the clickable state), then the `-webkit-image-set` and `image-set` lines. Never hide the system cursor and draw one in JavaScript: it lags behind the hand and stutters on slow frames. A trailing effect is decoration on top, and it is off under `prefers-reduced-motion`.
+- **Accessibility:** under `forced-colors: active`, go back to the system cursors.
+- **Check it:** click a small target with the hotspot. Look at it over the darkest and the lightest part of the scene, on Windows and on macOS, and on a 2× screen.
+
+## 8. Still banned here
 Status and sync text, disclaimers, tool or model names, version stamps, counters for their own sake; mixed image styles on one site; emoji as icons; a generic grid of rounded cards as the first screen; decoration that belongs to some other subject.
 
 ## My hobby sites (decided 2026-11-08)

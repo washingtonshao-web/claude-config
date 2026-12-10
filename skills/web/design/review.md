@@ -14,6 +14,7 @@ python scripts/shoot.py <page.html | URL> --look report|showcase|tool [--full] [
   - SimSun or another fallback face in the rendered `fonts`;
   - `floor.fails`, the first-screen floor for the look: a report with a headline over 28 Chinese characters or 14 English words, or with no chart, map, figure or key number on the first screen; a showcase whose first screen is not carried by a picture, scene or map (50% of the screen); a tool with no working control on the first screen.
 - Reported, to be fixed or justified in one line each: low-contrast text, phone tap targets under 44px, inputs under 16px, `floor.restraint` (stamps, counters, disclaimers, tool names), `floor.warn` (too many text sizes), three or more font families, and under the report look the `aiTells` (gradient text, tracked capitals, eyebrows, numbered labels without a reason, side stripes, emoji icons).
+- A page with a map also runs `python scripts/wheel_check.py <page.html | URL> [--login] [--map CSS] [--panel CSS]`: one JSON line; `zoom`, `escape`, `panel` and `return` must all be ok (rules in `maps.md`, Interaction). A failure is a hard failure.
 - A protected live URL reports `"gated": true`: rerun with `--login`, or shoot the local build. A page with its own PIN: `--storage KEY=VALUE`.
 
 ## 2. What a script cannot see

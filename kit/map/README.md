@@ -27,4 +27,14 @@ Options: `center` [lng, lat], `zoom`, `bounds` [[w, s], [e, n]] (overrides cente
 
 Styles: default `light.json` is the colourful AMap-like street map (2026-10-17); `quiet: true` loads the pale `quiet.json` for data maps (choropleths, atlases) where the basemap should stay in the background; `dark: true` wins over `quiet`.
 
+## Wheel behaviour (`wheel.js`, added 2026-12-11)
+
+One desktop wheel behaviour for every map (rules: design skill `maps.md`, Interaction): the wheel zooms at once with no click and no Ctrl, and the page is never trapped. Touch is left to each map.
+
+- `K.basemap` loads it and applies it: `K.basemap(el, { wheel: { panels: "#list" } })`; `wheel: false` opts out.
+- Leaflet: `<script src="https://tiles.falconshire.com/kit/wheel.js"></script>` before the page script, then `if (window.K && K.mapWheel) K.mapWheel(map, { panels: "#list" });`. Leave Leaflet's `scrollWheelZoom` at its default (on).
+- Hand-made SVG or canvas map: `var g = K.mapWheel.gate(el, { atMin: function () { return zoom <= minZoom; } });` then, first in the wheel handler, `if (!g.mine(e)) return;` before any `preventDefault`. `K.mapWheel.down(el)` adds the ↓ button, `K.mapWheel.panels(list)` frees the side panels.
+- Options: `panels` (selector or elements), `minZoom` (treat this zoom as the widest view), `out` (levels wider than the page's own widest view that the wheel may go before it scrolls the page; default 3), `rate: false` (keep the map's own wheel speed; MapLibre is otherwise set to about half a level per notch), `down: false` or `{bottom: px}`, `bar: false` (leave the page scrollbar alone; it is otherwise made 24 px wide), `top` (px under a sticky header; found automatically).
+- One hosted copy: pages load `https://tiles.falconshire.com/kit/wheel.js` (one-hour cache), never a copy of their own, so a fix reaches every site. Deploy after a change: `scp wheel.js aws-static-admin:/tmp/kit-wheel.js`, then `sudo install -o root -g root -m 0644 -D /tmp/kit-wheel.js /srv/tiles/kit/wheel.js`. Check any page with the design skill's `scripts/wheel_check.py` before and after.
+
 To keep place names above your data, insert data layers below the place labels: `map.addLayer(layer, "places_subplace")`. `base` (testing only) serves style, fonts, sprites, geo and libraries from another origin while the tile archives stay on the tiles host.

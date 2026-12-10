@@ -1,5 +1,5 @@
 /* Falconshire vector basemap loader (no dependencies).
-   K.basemap(el, {center, zoom, bounds, dark, quiet, interactive, controls, maxZoom, base, early, options}) -> Promise<maplibregl.Map>
+   K.basemap(el, {center, zoom, bounds, dark, quiet, interactive, controls, maxZoom, base, early, wheel, options}) -> Promise<maplibregl.Map>
    Default light style is the colourful street map; quiet: true loads the pale style for data maps.
    Loads MapLibre GL + PMTiles from tiles.falconshire.com once, registers pmtiles://, and resolves
    with the map after its style has loaded (add your own sources/layers then). See README.md. */
@@ -38,6 +38,13 @@
       })
       .catch(function (e) { ready = null; throw e; });
     return ready;
+  }
+
+  // Wheel behaviour (K.mapWheel, kit/map/wheel.js): one hosted copy, so a change reaches every site without a
+  // republish. A page that already loaded wheel.js keeps its own; if the copy cannot load, the map still works.
+  function wheelLib() {
+    if (window.K && window.K.mapWheel) return Promise.resolve();
+    return load(TILES + "/kit/wheel.js").catch(function () {});
   }
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -107,7 +114,7 @@
     el.classList.toggle("k-basemap-dark", dark);
     if (!el.style.background) el.style.background = { dark: "#0e1723", quiet: "#c9d6df", light: "#a4ccfa" }[name]; // water tone while tiles load
 
-    return libs(base).then(function () {
+    return Promise.all([libs(base), wheelLib()]).then(function () {
       return loadStyle(base + "/v1/style/" + name + ".json");
     }).then(function (style) {
       var o = {
@@ -144,6 +151,11 @@
         map.addControl(new window.maplibregl.NavigationControl({ showCompass: false }), "top-right");
       }
       map.touchZoomRotate && map.touchZoomRotate.disableRotation();
+      // desktop wheel: zooms at once, never traps the page (maps.md "Interaction"); wheel: false opts out,
+      // wheel: {panels, minZoom, rate, down, top} passes options to K.mapWheel
+      if (opts.wheel !== false && o.interactive && window.K.mapWheel) {
+        try { map.wheelGate = window.K.mapWheel(map, typeof opts.wheel === "object" && opts.wheel ? opts.wheel : {}); } catch (e) {}
+      }
       return new Promise(function (ok) { // early: resolve once the style is in, so data layers draw before the base tiles arrive
         if (opts.early) { if (map.isStyleLoaded()) ok(map); else map.once("style.load", function () { ok(map); }); return; }
         if (map.loaded()) ok(map); else map.once("load", function () { ok(map); });

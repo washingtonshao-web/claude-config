@@ -3,8 +3,7 @@
    Ctrl, and the page is never trapped. Touch screens are left alone: each map keeps its own gestures.
 
    K.mapWheel(map, opts)       a MapLibre or Leaflet map. opts: panels (selector or elements that scroll beside the
-                               map), minZoom (treat this zoom as the widest view), out (levels wider than
-                               the page's own widest view that the wheel may go; default 3), rate (false keeps the map's own
+                               map), minZoom (treat this zoom as the widest view), rate (false keeps the map's own
                                wheel speed), down (false: no "more below" button; {bottom: px} moves it), bar (false: leave the page
                                scrollbar alone), top (px covered by a sticky header; found automatically)
    K.mapWheel.gate(el, opts)   a hand-made SVG or canvas map. Returns {mine(e)}: call it first in your wheel handler
@@ -214,24 +213,11 @@
       } else map.scrollWheelZoom.enable();
     };
     enable();
-    // The widest view is the highest of: the map's own minimum zoom; `out` levels (default 3) wider than the widest
-    // view the page itself has shown -- so a city map hands the wheel to the page after a few notches instead of
-    // zooming out to the whole world first (the buttons still go further); and the zoom at which a wheel-down last
-    // did nothing (maxBounds, a world that already fits the frame).
-    var OUT = o.out != null ? o.out : 3, shown = null, userAt = -1e9;
-    function note() {
-      var z = map.getZoom();
-      if (isFinite(z) && el.clientWidth > 50) shown = shown == null ? z : Math.min(shown, z);
-    }
-    note();
-    ["mousedown", "mouseup", "touchstart", "touchend", "keydown", "wheel"].forEach(function (t) {
-      el.addEventListener(t, function () { userAt = now(); }, { capture: true, passive: true });
-    });
-    map.on("moveend", function () { if (now() - userAt > 1200) note(); });   // a move the page made, not the reader
+    // the widest view: the map's own minimum zoom, or the zoom at which a wheel-down last did nothing (maxBounds,
+    // a world that already fits the frame)
     var floor = null, last = null;
     function atMin() {
-      var z = map.getZoom(), own = map.getMinZoom ? map.getMinZoom() : -Infinity;
-      var min = o.minZoom != null ? o.minZoom : Math.max(own, shown != null ? shown - OUT : -Infinity);
+      var z = map.getZoom(), min = o.minZoom != null ? o.minZoom : map.getMinZoom ? map.getMinZoom() : -Infinity;
       if (floor != null && z < floor - 0.05) floor = null;   // a button or a resize took the map wider: learn again
       if (z <= min + 0.02 || (floor != null && z <= floor + 0.02)) return true;
       var t = now();
@@ -265,6 +251,6 @@
   mapWheel.pageBar = pageBar;
   mapWheel.panels = panels;
   mapWheel.down = down;
-  mapWheel.version = "1.3.0";
+  mapWheel.version = "1.2.0";
   K.mapWheel = mapWheel;
 })();

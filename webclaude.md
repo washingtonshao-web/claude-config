@@ -56,7 +56,7 @@ Skills for all three agents
 - Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.
 - HyperFrames music: make it with the google-gen skill (Flow Music) before HeyGen or stock music.
 - Three.js game skills (a vendor pack, so the override is here): images follow the animation-making skill's painting route (media-pipeline `mp.image`; the image-gen skill has the route order), not the paid Gemini API key the pack names; voices follow the narration rule below, and its ElevenLabs route is for sound effects only; run its scripts with `python` (`python3` is the Store placeholder on some PCs).
-- English narration or voice-over (films, HyperFrames, sites, slides, games): the gemini-voice skill (Gemini 3.8 Flash TTS through media-pipeline `mp.tts_gemini`; each project picks its own voices in voice_cast.json). Chinese narration stays on Doubao.
+- English narration or voice-over (films, HyperFrames, sites, slides, games): the gemini-voice skill (Gemini 3.8 Flash TTS through media-pipeline `mp.tts_gemini`; each project picks its own voices in voice_cast.json). Chinese voice work goes to Fish Audio Drama 3 on the GPU pool (media-pipeline `mp.tts_drama3`), Doubao only when urgent or when no card comes within 60 minutes; English from 1 hour of audio also goes to Drama 3 (media-pipeline `skill/animation-making/references/drama3.md`).
 End each implementation task with a short checklist of every item I asked for in that task, marked ✅ done / ❌ not done / ⚠️ changed.
 
 Inspect the finished appearance

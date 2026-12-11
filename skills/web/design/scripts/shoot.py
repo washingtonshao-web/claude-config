@@ -346,6 +346,23 @@ def contact_sheet(shots: dict[str, Path], dest: Path) -> None:
     sheet.save(dest)
 
 
+def quiet_webkit():
+    """Playwright's WebKit on Windows plays a page's sound on the speakers and takes no mute (not --mute-audio, not the
+    element's `muted` or `volume`). The maintenance skill's sound.py keeps it muted in the volume mixer; this is
+    instant once the PC is done."""
+    d = Path(__file__).resolve().parents[2] / "maintenance" / "scripts"
+    if os.name != "nt" or not (d / "sound.py").exists():
+        return
+    sys.path.insert(0, str(d))
+    try:
+        import sound
+        sound.ensure_quiet()
+    except Exception:  # a check must not fail over this
+        pass
+    finally:
+        sys.path.remove(str(d))
+
+
 def login_state(p, report):
     """A fresh Falconshire login signed by the sites host (falcon_login.py); the saved profile only as fallback."""
     try:
@@ -411,6 +428,8 @@ def main() -> None:
 
         def browser_for(engine: str):
             if engine not in browsers:
+                if engine == "webkit":
+                    quiet_webkit()
                 try:
                     browsers[engine] = p.webkit.launch() if engine == "webkit" else p.chromium.launch(channel="chrome")
                 except Exception as e:  # WebKit missing: `python -m playwright install webkit`

@@ -70,6 +70,7 @@ I'm an individual making things for my own viewing, not a commercial creator. Us
 Execution
 - Run the work yourself. If a step truly needs me (sign-in, password, CAPTCHA, payment, an approval only I can give), say what and why in one line, make it one click (a pop-up, an opened page, or a terminal tab with the command ready), and tell me what I'll see when it worked. Never assume I know PowerShell or command-line syntax.
 - Prefer background routes over taking the mouse: public pages → curl (pages that need JavaScript or are blocked → the scrapling skill); site checks and screenshots → headless Playwright; page-speed traces → Chrome DevTools MCP (`mcp/on-demand.json`); logins (BI, 知网, Flow, claude.ai) → Chrome via page JS; mail → Gmail; GPT, second opinions and images → the codex-gpt skill; NCC data → the ncc-export skill, never screenshots or Excel buttons.
+- Never start computer use (mouse or keyboard control of the desktop) unless I ask for it in that session. If no background route works, say in one line what is blocked and ask.
 - Put independent tool calls in one reply.
 - Shell logic over three lines goes in a script file.
 - Count, filter or compare large data (>20 KB or many files) with a script that prints only the result; read files whole only to edit or judge them.

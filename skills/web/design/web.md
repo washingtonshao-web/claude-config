@@ -35,9 +35,6 @@ See `maps.md` (basemap, boundaries, labels, drill-down, click test).
 ## Detail views
 A panel that slides in with a photo header when the item has a photo, then short labeled fact blocks, with sources last (`k-drawer` + `k-facts` + `k-sources`). When a side list already occupies the right edge, the detail opens inside that list's panel instead (`maps.md`). No dark scrim (the kit's default is clear). It has Back (browser back closes it) as well as ✕, and opening it never scrolls the page. On phones, cards become rows with the thumbnail on the left, the drawer becomes a bottom sheet, and search stays pinned at the top.
 
-## Sound
-A page makes no sound until the visitor's first tap or key: music, narration and effects start from that gesture, never on load, even where the browser would allow it (Chrome lets a site the owner often plays start by itself, so a game opened in a tab for delivery played its music for hours). Check it by loading the page in a muted headless Chromium and reading the page's state (`AudioContext.state`, each media element's `paused`), not by listening.
-
 ## Performance
 Show something within about 2 seconds. Load large data after the page appears, not before. A cover image is preloaded and sized so the first screen does not jump.
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Measured wheel test for any page with a map (design skill, maps.md "Interaction"). Desktop, 1440x900, real wheel input.
 
-    python wheel_check.py <page.html | URL> [--login] [--map CSS] [--panel CSS] [--storage KEY=VALUE] [--wait MS]
-                          [--diagnose] [--shots DIR]
+    python wheel_check.py <page.html | URL> [--login] [--map CSS] [--panel CSS] [--click SELECTOR ...]
+                          [--storage KEY=VALUE] [--wait MS] [--diagnose] [--shots DIR]
+
+--click opens the map first when it sits behind a tab or a button (a Playwright selector, e.g. "text=疆域地图").
 
 What it checks, in the reader's order:
   zoom     the wheel over the map zooms it at once: no click, no Ctrl, and the page does not move
@@ -174,6 +176,9 @@ def run(args) -> dict:
             rep["fails"].append("gated: rerun with --login")
             browser.close()
             return rep
+        for sel in args.click:   # the map sits behind a tab or a button
+            page.locator(sel).first.click(timeout=15000)
+            page.wait_for_timeout(1200)
         found = None
         for _ in range(12):   # maps often build after their data arrives
             found = page.evaluate(FIND_MAP, args.map)
@@ -284,6 +289,7 @@ def main() -> None:
     ap.add_argument("--login", action="store_true", help="password-protected *.falconshire.com page: fresh login via SSH")
     ap.add_argument("--map", help="CSS selector of the map (default: the largest MapLibre/Leaflet map, else a map-named box)")
     ap.add_argument("--panel", help="CSS selector of the side panel (default: the tallest scrolling box beside the map)")
+    ap.add_argument("--click", action="append", default=[], metavar="SELECTOR", help="click this first (a tab or button that reveals the map); repeatable")
     ap.add_argument("--storage", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--wait", type=int, default=2500, help="ms to wait after load (default 2500)")
     ap.add_argument("--diagnose", action="store_true", help="after a failed zoom check, test whether Ctrl or a click enables the wheel")

@@ -154,7 +154,7 @@
       // desktop wheel: zooms at once, never traps the page (maps.md "Interaction"); wheel: false opts out,
       // wheel: {panels, minZoom, rate, down, top} passes options to K.mapWheel
       if (opts.wheel !== false && o.interactive && window.K.mapWheel) {
-        try { map.wheelGate = window.K.mapWheel(map, typeof opts.wheel === "object" && opts.wheel ? opts.wheel : {}); } catch (e) {}
+        try { map.wheelGate = window.K.mapWheel(map, typeof opts.wheel === "object" && opts.wheel ? opts.wheel : {}); } catch (e) { if (window.console) console.warn("K.basemap: wheel module failed, the map keeps its own wheel", e); }
       }
       return new Promise(function (ok) { // early: resolve once the style is in, so data layers draw before the base tiles arrive
         if (opts.early) { if (map.isStyleLoaded()) ok(map); else map.once("style.load", function () { ok(map); }); return; }

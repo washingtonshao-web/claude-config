@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Starter for the tool type (design skill: types.md "tool"). Copy it, replace the inputs and compute().
+     A dashboard keeps the same frame: the numbers the reader came for, each with its date. Keep the wiring marked KEEP. -->
+<meta name="page-type" content="tool">
+<title>工具名</title>
+<link rel="stylesheet" href="kit/v1.css">
+<script src="kit/v1.js"></script>
+<style>
+  .tl-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--k-sp-5); align-items: start; padding-top: var(--k-sp-5); }
+  .tl-main > * { min-width: 0; }
+  .tl-form input, .tl-form select { width: 100%; box-sizing: border-box; }
+  @media (min-width: 880px) { .tl-main { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); } }
+  .tl-form { display: grid; gap: var(--k-sp-4); }
+  .tl-form label { display: grid; gap: 6px; font-size: var(--k-fs-sm); color: var(--k-ink-2); }
+  .tl-form input, .tl-form select { min-height: 44px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--k-ink); background: var(--k-surface); border: 1px solid var(--k-line-strong); border-radius: var(--k-r-sm); }
+  .tl-out { padding: var(--k-sp-5); background: var(--k-surface); border: 1px solid var(--k-line); border-radius: var(--k-r-md); }
+  .tl-out__n { font-size: var(--k-fs-4xl); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tl-out__l { margin-top: 6px; color: var(--k-ink-2); }
+  .tl-out table { margin-top: var(--k-sp-4); }
+</style>
+</head>
+<body class="k">
+<header class="k-header"><div class="k-page k-header__in">
+  <a class="k-brand" href="#top"><span class="k-brand__name">工具名</span></a>
+  <!-- tabs, version and language switches go here, top right -->
+</div></header>
+<main id="top" class="k-page tl-main">
+  <!-- KEEP: the working control with a real result is the first screen; no intro text above it -->
+  <form class="tl-form" id="form" onsubmit="return false">
+    <label>数量<input id="qty" name="qty" type="number" inputmode="decimal" min="0" step="1" value="120"></label>
+    <label>单价（元）<input id="price" name="price" type="number" inputmode="decimal" min="0" step="0.01" value="38.5"></label>
+    <label>方案<select id="plan" name="plan"><option value="a">方案甲 · 无折扣</option><option value="b">方案乙 · 九折</option><option value="c">方案丙 · 八折</option></select></label>
+  </form>
+  <section class="tl-out" aria-live="polite">
+    <div class="tl-out__n" id="total"></div>
+    <div class="tl-out__l" id="line"></div>
+    <div class="k-table-wrap"><table class="k-table"><thead><tr><th>方案</th><th class="k-num">合计（元）</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+</main>
+<script>
+var PLANS = { a: ["方案甲", 1], b: ["方案乙", 0.9], c: ["方案丙", 0.8] };
+var F = ["qty", "price", "plan"], $ = function (id) { return document.getElementById(id); };
+function fmt(n) { return n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function compute() {                     // replace with the tool's own calculation
+  var q = +$("qty").value || 0, p = +$("price").value || 0, plan = $("plan").value;
+  $("total").textContent = fmt(q * p * PLANS[plan][1]) + " 元";
+  $("line").textContent = PLANS[plan][0] + "：" + q + " × " + p + " × " + PLANS[plan][1];
+  $("rows").innerHTML = "";
+  Object.keys(PLANS).forEach(function (k) {
+    var tr = document.createElement("tr"); if (k === plan) tr.className = "k-row--hi";
+    tr.innerHTML = "<td></td><td class='k-num'></td>"; tr.firstChild.textContent = PLANS[k][0]; tr.lastChild.textContent = fmt(q * p * PLANS[k][1]);
+    $("rows").appendChild(tr);
+  });
+}
+// KEEP: the state lives in the address, so a result can be sent to someone; every change applies at once, no submit button
+function read() { var q = new URLSearchParams(location.search); F.forEach(function (k) { if (q.has(k)) $(k).value = q.get(k); }); }
+function write() {
+  var q = new URLSearchParams(); F.forEach(function (k) { q.set(k, $(k).value); });
+  history.replaceState(history.state, "", location.pathname + "?" + q.toString() + location.hash);
+}
+read(); compute();
+$("form").addEventListener("input", function () { compute(); write(); });
+window.addEventListener("popstate", function () { read(); compute(); });
+</script>
+</body>
+</html>

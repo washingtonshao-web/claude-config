@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="catalog"><title>drawer fixture</title>
+<link rel="stylesheet" href="kit/v1.css"><script src="kit/v1.js"></script></head>
+<body class="k"><main class="k-page" style="min-height:1600px"><h1>Drawer</h1>
+<div class="k-grid k-grid--rows"><button class="k-card" data-k-open="d1" id="c1"><div class="k-card__body"><div class="k-card__title">One</div></div></button>
+<button class="k-card" data-k-open="d1" id="c2"><div class="k-card__body"><div class="k-card__title">Two</div></div></button></div>
+<p id="blank" style="height:400px">empty</p></main>
+<div class="k-scrim"></div>
+<aside class="k-drawer" id="d1" aria-hidden="true"><button class="k-btn k-btn--icon k-drawer__close" data-k-close>✕</button><div class="k-drawer__body"><h3 class="k-drawer__title" id="dt">x</h3></div></aside>
+<script src="https://tiles.falconshire.com/kit/page.js"></script>
+<script>document.addEventListener('click', function (e) { var c = e.target.closest('.k-card'); if (c) document.getElementById('dt').textContent = c.id; });</script>
+</body></html>

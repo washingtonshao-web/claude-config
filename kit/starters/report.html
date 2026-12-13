@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Starter for the report type (design skill: types.md, web.md "Research report", charts.md). Copy it, replace the
+     headline, verdict, DATA and sections. Keep the wiring marked KEEP. -->
+<meta name="page-type" content="report">
+<title>结论写成标题</title>
+<link rel="stylesheet" href="kit/v1.css">
+<link rel="stylesheet" href="kit/styles/editorial.css">
+<script src="kit/v1.js"></script>
+<style>
+  .rp-top { display: grid; gap: var(--k-sp-5); align-items: start; margin-top: var(--k-sp-5); }
+  @media (min-width: 960px) { .rp-top { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+  .rp-bar { cursor: pointer; }
+  .rp-bar rect { fill: var(--k-muted); }
+  .rp-bar[data-on="true"] rect, .rp-bar:hover rect, .rp-bar:focus-visible rect { fill: var(--k-accent); }
+  .rp-bar text { font: 14px var(--k-font); fill: var(--k-ink); }
+  /* KEEP: the card floats beside its mark and travels with the page; it never pins to the window */
+  .rp-card { position: absolute; z-index: 20; width: min(300px, calc(100vw - 32px)); padding: 14px 16px; background: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 6px 20px rgba(0, 0, 0, .16); }
+  .rp-card[hidden] { display: none; }
+  .rp-card h3 { margin: 0 32px 6px 0; font-size: var(--k-fs-lg); }
+  .rp-card p { margin: 0; font-size: var(--k-fs-sm); color: var(--k-ink-2); }
+  .rp-card__x { position: absolute; top: 6px; right: 6px; }
+</style>
+</head>
+<body class="k">
+<header class="k-header"><div class="k-page k-header__in">
+  <a class="k-brand" href="#top"><span class="k-brand__name">站名</span></a>
+  <nav class="k-nav"><a href="#s1">第一节</a><a href="#s2">第二节</a><a href="#sources">来源</a></nav>
+</div></header>
+<main id="top">
+  <section class="k-hero"><div class="k-page">
+    <h1>结论写成标题，二十四个字以内</h1>
+    <p class="k-hero__lede">度量、单位、时期和必要的限定写在这一行。</p>
+    <div class="rp-top">
+      <div>
+        <div class="k-verdict"><div class="k-verdict__label">结论</div><p class="k-verdict__text">一句话判断：该怎么做，凭什么。</p></div>
+        <div class="k-hero__meta"><span>2026-12-14</span><span>数据截至 2026-11</span></div>
+      </div>
+      <figure class="k-figure">
+        <div class="k-figure__title">图题也写结论</div>
+        <div class="k-figure__sub">单位，时期；示例数据</div>
+        <div class="k-chart"><svg id="chart" viewBox="0 0 560 236" role="img" aria-label="示例条形图"></svg></div>
+        <figcaption>来源：示例。点任何一条看详情。</figcaption>
+      </figure>
+    </div>
+  </div></section>
+  <div class="k-page">
+    <section class="k-section" id="s1"><div class="k-section__head"><h2>第一节的结论</h2></div><div class="k-prose"><p>正文。<span class="k-cite">[1]</span></p></div></section>
+    <section class="k-section" id="s2"><div class="k-section__head"><h2>第二节的结论</h2></div><div class="k-prose"><p>正文。</p></div></section>
+    <section class="k-section" id="sources"><div class="k-section__head"><h2>来源</h2></div><ol class="k-sources"><li>机构，标题，年份，链接</li></ol></section>
+  </div>
+</main>
+<div class="rp-card" id="card" hidden>
+  <button class="k-btn k-btn--icon rp-card__x" id="card-x" type="button" aria-label="关闭">✕</button>
+  <h3 id="card-t"></h3><p id="card-p"></p>
+</div>
+<script src="https://tiles.falconshire.com/kit/page.js"></script>
+<script>
+// Replace with the report's own series. One card per kind of item, opened from every place the item is named.
+var DATA = [
+  { id: "alpha", n: "甲", v: 86, note: "一个关键数字，加一句判断。" }, { id: "beta", n: "乙", v: 64, note: "一句判断。" },
+  { id: "gamma", n: "丙", v: 41, note: "一句判断。" }, { id: "delta", n: "丁", v: 23, note: "一句判断。" }
+];
+var BY = {}, svg = document.getElementById("chart"), NS = "http://www.w3.org/2000/svg", max = Math.max.apply(null, DATA.map(function (d) { return d.v; }));
+DATA.forEach(function (d, i) {
+  BY[d.id] = d;
+  var g = document.createElementNS(NS, "g"), y = 8 + i * 56, w = Math.round(380 * d.v / max);
+  g.setAttribute("class", "rp-bar"); g.setAttribute("data-k-item", d.id); g.setAttribute("tabindex", "0"); g.setAttribute("role", "button"); g.setAttribute("aria-label", d.n + " " + d.v);
+  g.innerHTML = '<rect x="0" y="' + (y - 4) + '" width="560" height="48" fill="transparent" style="fill:transparent"></rect><text x="0" y="' + (y + 25) + '"></text><rect x="64" y="' + y + '" width="' + w + '" height="36"></rect><text x="' + (72 + w) + '" y="' + (y + 25) + '"></text>';
+  g.querySelectorAll("text")[0].textContent = d.n; g.querySelectorAll("text")[1].textContent = d.v;
+  svg.appendChild(g);
+});
+// KEEP: one detail contract (hosted page.js): the address names the open item, Esc, Back and a click outside close it
+var cardEl = document.getElementById("card");
+var card = K.detail({
+  el: cardEl, kind: "card",
+  show: function (id) {
+    var d = BY[id]; if (!d) return false;                       // a section anchor is not an item
+    document.getElementById("card-t").textContent = d.n + "：" + d.v;
+    document.getElementById("card-p").textContent = d.note;
+    document.querySelectorAll("[data-on]").forEach(function (e) { e.removeAttribute("data-on"); });
+    var m = svg.querySelector('[data-k-item="' + id + '"]'); m.setAttribute("data-on", "true");
+    cardEl.hidden = false;
+    var r = m.querySelectorAll("rect")[1].getBoundingClientRect(), w = cardEl.offsetWidth;
+    cardEl.style.left = Math.max(16, Math.min(r.right + 12, document.documentElement.clientWidth - w - 16)) + scrollX + "px";
+    cardEl.style.top = (r.right + 12 + w > document.documentElement.clientWidth ? r.bottom + 8 : r.top) + scrollY + "px";
+  },
+  hide: function () { cardEl.hidden = true; document.querySelectorAll("[data-on]").forEach(function (e) { e.removeAttribute("data-on"); }); }
+});
+function open(e) { var t = e.target.closest && e.target.closest("[data-k-item]"); if (t) card.open(t.getAttribute("data-k-item"), { from: t }); }
+document.addEventListener("click", open);
+document.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { if (e.target.closest && e.target.closest("[data-k-item]")) { e.preventDefault(); open(e); } } });
+document.getElementById("card-x").onclick = function () { card.close(); };
+</script>
+</body>
+</html>

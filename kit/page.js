@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.0.0" };
+  K.page = { version: "1.0.1" };
 
   var ctrls = [], stack = [];
 

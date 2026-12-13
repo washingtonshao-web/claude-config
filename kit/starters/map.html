@@ -45,6 +45,11 @@
   .mp-cluster { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 17px; border: 2px solid #fff; background: var(--k-ink); color: var(--k-surface); font: 600 14px/30px var(--k-font); text-align: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
   @media (max-width: 719px) {
     .mp-ctl button { width: 44px; height: 44px; }
+    /* a finger needs 44 px: the button grows, the dot it shows stays the same */
+    .mp-pin, .mp-pin[data-hot="true"], .mp-pin[data-on="true"] { width: 44px; height: 44px; border: 0; background: none; box-shadow: none; outline: 0; display: grid; place-items: center; }
+    .mp-pin::before { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; background: var(--k-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+    .mp-pin[data-on="true"]::before { width: 24px; height: 24px; outline: 3px solid rgba(255, 255, 255, .85); }
+    .mp-cluster { min-width: 44px; height: 44px; border-radius: 22px; line-height: 40px; }
     .mp-legend { display: none; }
     .mp-unfold { display: none; }
     /* KEEP: on phones the panel is the bottom sheet; K.sheet places it */

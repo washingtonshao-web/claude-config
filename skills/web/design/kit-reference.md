@@ -88,6 +88,26 @@ Without a TOC, drop `k-with-toc`/`k-toc` and put sections directly in `.k-page`.
 - Tabs: `<div class="k-tabs"><button class="k-tab" aria-selected="true" aria-controls="p1">…</button></div><div class="k-tabpanel" id="p1">…</div>` (others `hidden`).
 - Buttons: `k-btn`, `k-btn--primary`, `k-btn--icon`.
 
+## Page behaviours (hosted `page.js`, 2026-12-14)
+One hosted copy, `<script src="https://tiles.falconshire.com/kit/page.js"></script>` before the page script, never a copy in the site: a fix then reaches every site. Rules: `types.md` "Defaults for every type". A page that loads it and calls nothing is unchanged, except that a kit drawer closes on a click outside it and any `[data-k-play]` opens the player.
+
+- **`K.detail({el, kind, show, hide})`** – one contract for anything that opens an item. `kind`: `card` (floats beside its mark), `panel` (holds the list beside or over a map), `drawer`, `sheet` (phone), `player`; it may be a function when one element is a panel on desktop and a sheet on phones. `show(id, {restored})` fills and shows the surface and returns `false` for an id that is not an item (a section anchor); `hide()` hides it. Returns `{open(id, {from}), close(), current, restore()}`. It writes `#id` to the address (one history entry per open, replaced on a switch), closes on Esc and browser Back, reopens on Forward and from a link, applies the click-outside rule for the kind, never moves the page, and returns focus to `from`. `collapse` is what a sheet does on a tap outside; `prefix` (`"watch="`) lets two kinds of item share a page; `outside: "close"|"collapse"|"none"` overrides the kind; `url: false` keeps the address out of it. Call `restore()` once the data is loaded if a link may name an item.
+  ```js
+  var card = K.detail({ el: "#card", kind: "card",
+    show: function (id) { var d = BY[id]; if (!d) return false; fill(d); cardEl.hidden = false; },
+    hide: function () { cardEl.hidden = true; } });
+  document.addEventListener("click", function (e) { var t = e.target.closest("[data-k-item]"); if (t) card.open(t.getAttribute("data-k-item"), { from: t }); });
+  ```
+  Mark every row and marker that opens an item with `data-k-item="<id>"`: the click handler above, the list-and-marker highlight and `page_check.py` all find them by it.
+- **`K.view(map)`** – a Leaflet or MapLibre map's view in the address (`#id@zoom/lat/lng`), written after the visitor moves the map and restored from a link. `.restored` says whether a link set the view, so the page skips its own opening fit.
+- **`K.sheet(el, {handle, body})`** – phone bottom sheet with three rests, `peek` / `half` / `full` (`{peek: px, half: .5, full: .92}`), dragged by its handle, a tap on the handle stepping it. `.to(rest)`, `.rest`; fires `k:sheet`; sets `data-k-rest`. It acts only under 720 px (`media` changes that) and leaves the element alone on desktop.
+- **`K.theater()`** – the full-window film player (`film.md`). Any `<button data-k-play="id" data-src="film.mp4" data-poster="frame.webp" data-title="片名" [data-next="id2"] [data-subtitles="zh.vtt"]>` opens it; the address becomes `#watch=id`; Esc, the back arrow and browser Back return to the page where it was. `K.theater({items: {id: {src, poster, title, next}}})` registers films that have no button.
+
+Test a change before deploying it: `python scripts/page_check.py <page> --page-js <local page.js>`, and the behaviour test beside the kit, `python E:\Claude\sites\_kit\tests\test_page_js.py`. Deploy: `scp page.js aws-static-admin:/tmp/kit-page.js`, then `sudo install -o root -g root -m 0644 -D /tmp/kit-page.js /srv/tiles/kit/page.js`; then run `page_check.py` on one live page of each kind, because the one copy can break them all at once.
+
+## Starters
+`E:\Claude\sites\_kit\starters\<type>.html` (`map`, `film`, `report`, `tool`, `catalog`): the type's skeleton with its contract already wired and passing `page_check.py`. Copy one into the site folder, replace the sample data and the parts not marked KEEP, give it the site's look, run `apply_kit.py`. Story, hub and game pages have no starter: their first screen is drawn from the subject (`showcase.md`); slides start from the deck kit below.
+
 ## Map chrome
 `<div class="k-map">` + `.k-map__hint` (one-line pan/zoom hint), `.k-map__controls` (+ / − / ⟲ buttons and `.k-map__zoom` level text), `.k-map__legend`. Works around Leaflet/MapLibre containers or an SVG.
 

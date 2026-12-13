@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="report"><title>card fixture</title>
+<style>body{font:16px system-ui;margin:0;padding:24px;min-height:2400px}.m{display:inline-block;margin:40px;padding:10px 16px;border:1px solid #888;background:#fff;cursor:pointer}
+#card{position:absolute;width:260px;padding:16px;background:#fff;border:1px solid #333;box-shadow:0 4px 16px #0003}#card[hidden]{display:none}#blank{height:300px;background:#eef}</style></head>
+<body><h1 id="sec">Fixture</h1>
+<button class="m" data-k-item="a">A</button><button class="m" data-k-item="b">B</button><button class="m" data-k-item="c">C</button>
+<div id="blank">empty area</div><a href="#sec" id="anchor">anchor</a>
+<div id="card" hidden><b id="t"></b><p>text to select here</p><input id="inp" placeholder="note"><button id="x">x</button></div>
+<script src="https://tiles.falconshire.com/kit/page.js"></script>
+<script>
+var card = document.getElementById('card'); window.opens = []; window.hides = 0;
+window.ctl = K.detail({ el: card, kind: 'card',
+  show: function (id, info) { if (!/^[abc]$/.test(id)) return false; var m = document.querySelector('[data-k-item="' + id + '"]').getBoundingClientRect();
+    card.style.left = (m.left + scrollX) + 'px'; card.style.top = (m.bottom + scrollY + 8) + 'px'; document.getElementById('t').textContent = id; card.hidden = false; opens.push(id + (info.restored ? '*' : '')); },
+  hide: function () { card.hidden = true; hides++; } });
+document.addEventListener('click', function (e) { var t = e.target.closest('[data-k-item]'); if (t) ctl.open(t.getAttribute('data-k-item'), { from: t }); });
+document.getElementById('x').onclick = function () { ctl.close(); };
+</script></body></html>

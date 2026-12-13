@@ -17,6 +17,23 @@ screenshot checks and publishing, runs on the owner's PCs.
 
 If the reader is at work deciding something, it is a report; otherwise a showcase. What the owner says about a piece wins.
 
+## 1b. Pick the page type (web pages)
+A web page is one of nine types; the type fixes the first screen and how details open. Say which one before designing.
+
+| Type | First screen | Main interaction |
+|---|---|---|
+| Research report | Conclusion headline, the verdict, one key chart | Read down; chart marks open cards |
+| Tool or dashboard | The working control with a real result | Change an input, the result changes at once |
+| Full-screen map | The map fills the window under the nav bar; cards float on its right | Zoom, filter, open an item |
+| Catalog | A cover or the filter bar, then the photo grid | Search, filter, open an item |
+| Film | One frame of the film fills the window, with title and a play button | Playing takes the whole window; other films in rows below |
+| Story | One scene fills the screen with the title over it | Scroll or step through |
+| Hub | One scene and the ways in | Choose one |
+| Slides | A 16:9 stage scaled to the window | Page through |
+| Game | The playable picture, one step from starting | Play |
+
+None fits: design it freely and say why in one sentence. On every type: a floating card or drawer closes on a click outside it (a list panel beside a map and a playing film do not); the address names the open item, so a link opens it and Back closes it; tabs and language switches sit at the top right, one language per view; map markers never pile on each other; search only when there are more than about 30 items; a film is never shown in a small card.
+
 ## 2. Rules for every piece
 - **Conclusion first** (report look): titles state the finding ("Germany still leads"), not the topic ("Exports by country"); the subtitle carries measure, unit and period.
 - **Headline length**: about 24 Chinese characters or 12 English words.

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Starter for the catalog type (design skill: types.md "catalog", web.md, showcase.md, images.md). Copy it, replace
+     the cover, ITEMS and the photographs, and give the page its theme. Keep the wiring marked KEEP. -->
+<meta name="page-type" content="catalog">
+<title>图鉴名</title>
+<link rel="stylesheet" href="kit/v1.css">
+<script src="kit/v1.js"></script>
+<style>
+  .ct-cover { min-height: 62svh; display: flex; align-items: flex-end; background: var(--k-surface-2) center / cover no-repeat; position: relative; }
+  .ct-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .7)); }
+  .ct-cover__in { position: relative; z-index: 1; padding-bottom: var(--k-sp-6); }
+  .ct-cover h1 { margin: 0 0 6px; font-size: var(--k-fs-4xl); color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
+  .ct-cover p { margin: 0; color: #f2f0ea; font-size: var(--k-fs-lg); text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+  .ct-bar { position: sticky; top: 0; z-index: 30; padding: 12px 0; background: var(--k-page); border-bottom: 1px solid var(--k-line); }
+  .ct-grid { padding: var(--k-sp-5) 0 var(--k-sp-7); }
+  .k-card__meta { color: var(--k-ink-2); }
+  .k-card[data-on="true"] { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+</style>
+</head>
+<body class="k">
+<main id="top">
+  <!-- the cover is a real photograph or painting of the subject (images.md) -->
+  <section class="ct-cover" style="background-image:url(media/cover.webp)"><div class="k-page ct-cover__in">
+    <h1>图鉴名</h1><p>一句话，用这个站自己的口吻。</p>
+  </div></section>
+  <div class="k-page">
+    <!-- more than about 30 items: add <div class="k-search"><input type="search" placeholder="搜索"></div> here, in this sticky bar -->
+    <div class="ct-bar"><div class="k-chips" data-k-single id="chips"></div></div>
+    <div class="k-grid k-grid--rows ct-grid" id="grid"></div>
+  </div>
+</main>
+<aside class="k-drawer" id="drawer" aria-hidden="true">
+  <button class="k-btn k-btn--icon k-drawer__close" id="drawer-x" type="button" aria-label="关闭">✕</button>
+  <div class="k-drawer__media" id="d-media"></div>
+  <div class="k-drawer__body"><h3 class="k-drawer__title" id="d-title"></h3><dl class="k-facts" id="d-facts"></dl><div class="k-prose" id="d-text"></div></div>
+</aside>
+<script src="https://tiles.falconshire.com/kit/page.js"></script>
+<script>
+// Replace with the site's own records and photographs.
+var ITEMS = [
+  { id: "one", n: "条目一", kind: "甲类", img: "media/one.webp", meta: "产地 · 年代", text: "两三句自己的话。" },
+  { id: "two", n: "条目二", kind: "甲类", img: "media/two.webp", meta: "产地 · 年代", text: "两三句自己的话。" },
+  { id: "three", n: "条目三", kind: "乙类", img: "media/three.webp", meta: "产地 · 年代", text: "两三句自己的话。" },
+  { id: "four", n: "条目四", kind: "乙类", img: "media/four.webp", meta: "产地 · 年代", text: "两三句自己的话。" }
+];
+var BY = {}, grid = document.getElementById("grid"), chips = document.getElementById("chips"), drawer = document.getElementById("drawer"), kind = "全部";
+ITEMS.forEach(function (d) { BY[d.id] = d; });
+["全部"].concat(ITEMS.map(function (d) { return d.kind; }).filter(function (k, i, a) { return a.indexOf(k) === i; })).forEach(function (k, i) {
+  var b = document.createElement("button"); b.className = "k-chip"; b.type = "button"; b.textContent = k; b.setAttribute("aria-pressed", String(i === 0)); chips.appendChild(b);
+});
+function draw() {
+  grid.innerHTML = "";
+  ITEMS.filter(function (d) { return kind === "全部" || d.kind === kind; }).forEach(function (d) {
+    var c = document.createElement("button"); c.className = "k-card"; c.type = "button"; c.setAttribute("data-k-item", d.id);
+    c.innerHTML = "<div class='k-card__media'></div><div class='k-card__body'><div class='k-card__title'></div><div class='k-card__meta'></div></div>";
+    c.firstChild.style.backgroundImage = "url(" + d.img + ")";
+    c.querySelector(".k-card__title").textContent = d.n; c.querySelector(".k-card__meta").textContent = d.meta;
+    if (detail && detail.current === d.id) c.setAttribute("data-on", "true");
+    grid.appendChild(c);
+  });
+}
+chips.addEventListener("k:chip", function (e) { kind = e.target.textContent; draw(); });
+// KEEP: the kit drawer, driven by the hosted page.js: the address names the item, Esc, Back and a click outside close it,
+// another card swaps it in place, and the grid keeps its scroll position
+var detail = K.detail({
+  el: drawer, kind: "drawer",
+  show: function (id) {
+    var d = BY[id]; if (!d) return false;
+    document.getElementById("d-media").style.backgroundImage = "url(" + d.img + ")";
+    document.getElementById("d-title").textContent = d.n;
+    document.getElementById("d-facts").innerHTML = "<div class='k-fact'><dt>类别</dt><dd></dd></div>"; document.querySelector("#d-facts dd").textContent = d.kind;
+    document.getElementById("d-text").textContent = d.text;
+    drawer.setAttribute("data-open", "true"); drawer.setAttribute("aria-hidden", "false");
+    document.querySelectorAll("[data-on]").forEach(function (e) { e.removeAttribute("data-on"); });
+    var c = grid.querySelector('[data-k-item="' + id + '"]'); if (c) c.setAttribute("data-on", "true");
+  },
+  hide: function () { drawer.setAttribute("data-open", "false"); drawer.setAttribute("aria-hidden", "true"); document.querySelectorAll("[data-on]").forEach(function (e) { e.removeAttribute("data-on"); }); }
+});
+draw();
+document.addEventListener("click", function (e) { var t = e.target.closest("[data-k-item]"); if (t) detail.open(t.getAttribute("data-k-item"), { from: t }); });
+document.getElementById("drawer-x").onclick = function () { detail.close(); };
+</script>
+</body>
+</html>

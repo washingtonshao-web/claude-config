@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+"""Measured contract of a page's type (design skill: types.md, maps.md, film.md). Real clicks in headless Chrome.
+
+    python page_check.py <page.html | URL> [--type T] [--login] [--views desktop,phone] [--open CSS] [--detail CSS]
+                         [--map CSS] [--click SELECTOR ...] [--storage KEY=VALUE] [--wait MS] [--page-js FILE] [--shots DIR]
+
+The type comes from the page's own <meta name="page-type"> (or --type). What is checked:
+  every type  nothing audible before a tap; when the page marks item openers (data-k-item, data-k-open): opening one
+              changes the address, Esc and browser Back close it without leaving the site or moving the page, a
+              floating card or drawer closes on a click outside it; inline videos are not thumbnail-sized
+  map         the map covers the window under the nav bar, nothing sits between nav and map, the panel floats over
+              the map (never beside it) and is at most 400 px wide, DOM markers do not sit on each other; on the
+              phone the map fills the screen and the detail is a bottom sheet
+  film        after the first play control is pressed the picture fills the window; Esc and Back return to the page
+
+One JSON object on stdout: fails (hard, each with its fix), warns (fix or justify in a line), notes. Exit code 1 when
+anything fails. --page-js serves a local copy of the hosted page.js (test a change before it is deployed).
+"""
+from __future__ import annotations
+
+import argparse
+import functools
+import http.server
+import json
+import sys
+import threading
+from pathlib import Path
+
+TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "free"]
+LOOK = {"report": "report", "tool": "tool", "slides": "report"}   # every other type: showcase
+VIEWS = {"desktop": dict(viewport={"width": 1440, "height": 900}),
+         "phone": dict(viewport={"width": 440, "height": 760}, device_scale_factor=2, is_mobile=True, has_touch=True)}
+
+META = r"""() => { const g = n => (document.querySelector('meta[name="' + n + '"]') || {}).content || null;
+  return { type: g('page-type'), look: g('page-look'), why: g('page-type-why') }; }"""
+
+SOUND = r"""() => [...document.querySelectorAll('video,audio')].filter(m => !m.paused && !m.muted && m.volume > 0).length"""
+
+FIND_MAP = r"""(sel) => {
+  const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.width >= 200 && r.height >= 160 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
+  let c = sel ? [...document.querySelectorAll(sel)] : [...document.querySelectorAll('[data-k-map],.maplibregl-map,.mapboxgl-map,.leaflet-container')];
+  c = c.filter(vis);
+  if (!c.length && !sel) c = [...document.querySelectorAll('[id*=map i],[class*=map i],[id*=atlas i],[class*=atlas i]')]
+      .filter(e => vis(e) && e.querySelector('canvas,svg'));
+  if (!c.length) return null;
+  const area = e => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+  c.sort((a, b) => area(b) - area(a));
+  c[0].setAttribute('data-page-check', 'map');
+  const r = c[0].getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, scrollY: scrollY,
+           vw: document.documentElement.clientWidth, vh: innerHeight };
+}"""
+
+FIND_PANEL = r"""() => {
+  const map = document.querySelector('[data-page-check=map]').getBoundingClientRect();
+  let el = document.querySelector('[data-k-detail=panel],[data-k-detail=sheet]');
+  if (!el) {
+    const c = [...document.querySelectorAll('body *')].filter(e => {
+      const s = getComputedStyle(e); if (!/(auto|scroll)/.test(s.overflowY) || s.visibility === 'hidden' || s.display === 'none') return false;
+      const r = e.getBoundingClientRect(); if (r.height < 180 || r.width < 200 || r.width > 620) return false;
+      if (r.bottom < 0 || r.top > innerHeight) return false;
+      return Math.min(r.bottom, map.bottom) - Math.max(r.top, map.top) > Math.min(r.height, map.height) * 0.5;
+    });
+    c.sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height);
+    el = c[0];
+    // the scrolling list sits inside the panel: take the outermost box of about the same width
+    while (el && el.parentElement && el.parentElement !== document.body) {
+      const p = el.parentElement.getBoundingClientRect();
+      if (p.width > el.getBoundingClientRect().width + 60 || p.width > 620) break;
+      el = el.parentElement;
+    }
+  }
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, marked: el.hasAttribute('data-k-detail') };
+}"""
+
+MARKERS = r"""() => {
+  const map = document.querySelector('[data-page-check=map]');
+  const m = [...map.querySelectorAll('.maplibregl-marker,.leaflet-marker-icon,[data-k-item]')].map(e => e.getBoundingClientRect())
+    .filter(r => r.width >= 6 && r.width <= 96 && r.height >= 6 && r.height <= 96 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight);
+  let pairs = 0;
+  for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) {
+    const w = Math.min(m[i].right, m[j].right) - Math.max(m[i].left, m[j].left), h = Math.min(m[i].bottom, m[j].bottom) - Math.max(m[i].top, m[j].top);
+    if (w > 0 && h > 0 && w * h > 0.5 * Math.min(m[i].width * m[i].height, m[j].width * m[j].height)) pairs++;
+  }
+  return { markers: m.length, overlapping: pairs };
+}"""
+
+OPENER = r"""(sel) => {
+  const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const hit = e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t && (e === t || e.contains(t) || t.contains(e)); };
+  let c = [...document.querySelectorAll(sel || '[data-k-item],[data-k-open]')].filter(e => vis(e) && hit(e));
+  const open = document.querySelector('[data-k-item-open]');
+  if (open) c = c.filter(e => e.getAttribute('data-k-item') !== open.getAttribute('data-k-item-open') && !(open.contains(e) && !e.hasAttribute('data-k-item')));
+  if (!c.length) return null;
+  const rows = c.filter(e => !e.closest('[data-page-check=map]') || e.closest('[data-k-detail]'));   // a list row before a marker
+  const e = rows[0] || c[0], r = e.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: e.getAttribute('data-k-item') || e.getAttribute('data-k-open') || '' };
+}"""
+
+STATE = r"""(detailSel) => {
+  const box = e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; };
+  const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 4 && r.height > 4 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const base = { href: location.href, scrollY: scrollY, vw: innerWidth, vh: innerHeight };
+  let e = document.querySelector('[data-k-item-open]');
+  if (e) return Object.assign(base, { open: true, known: true, kind: e.getAttribute('data-k-detail'), rest: e.getAttribute('data-k-rest'), rect: box(e) });
+  e = document.querySelector(".k-drawer[data-open='true']");
+  if (e) return Object.assign(base, { open: true, known: true, kind: 'drawer', rect: box(e) });
+  if (detailSel) { e = document.querySelector(detailSel); if (e && vis(e)) return Object.assign(base, { open: true, known: true, kind: e.getAttribute('data-k-detail'), rect: box(e) }); }
+  return Object.assign(base, { open: false, known: !!(detailSel || document.querySelector('[data-k-detail],.k-drawer')) });
+}"""
+
+EMPTY = r"""(detailSel) => {
+  const surf = document.querySelector('[data-k-item-open]') || document.querySelector(".k-drawer[data-open='true']") || (detailSel && document.querySelector(detailSel));
+  const pts = [[.12, .5], [.3, .85], [.08, .88], [.5, .12], [.2, .2], [.45, .6]];
+  for (const [fx, fy] of pts) {
+    const x = Math.round(innerWidth * fx), y = Math.round(innerHeight * fy), t = document.elementFromPoint(x, y);
+    if (!t || (surf && surf.contains(t))) continue;
+    if (t.closest('[data-k-item],[data-k-open],[data-k-play],a,button,input,select,textarea,.maplibregl-marker,.leaflet-marker-icon,.leaflet-interactive')) continue;
+    return { x, y };
+  }
+  return null;
+}"""
+
+VIDEO = r"""() => {
+  const v = [...document.querySelectorAll('video')].map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return { w: r.width, h: r.height, left: r.left, top: r.top, playing: !e.paused && !e.ended, t: e.currentTime, muted: e.muted,
+             shown: r.width > 40 && r.height > 30 && s.visibility !== 'hidden' && s.display !== 'none' && r.bottom > 0 && r.top < innerHeight,
+             inPlayer: !!e.closest('[data-k-detail=player]'), bg: e.muted && e.loop && !e.controls }; }).filter(v => v.shown);
+  v.sort((a, b) => (b.playing - a.playing) || (b.w * b.h - a.w * a.h));
+  return { videos: v, vw: innerWidth, vh: innerHeight, scrollY: scrollY };
+}"""
+
+PLAYER = r"""(sel) => {
+  const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < innerHeight && s.visibility !== 'hidden' && s.display !== 'none'; };
+  let c = [...document.querySelectorAll(sel || '[data-k-play]')].filter(vis);
+  if (!c.length && !sel) c = [...document.querySelectorAll('button,[role=button],a')].filter(e => vis(e) && /播放|观看|^\s*▶|\bplay\b|\bwatch\b/i.test((e.textContent || '') + ' ' + (e.getAttribute('aria-label') || '')));
+  if (!c.length && !sel) c = [...document.querySelectorAll('video')].filter(vis);
+  if (!c.length) return null;
+  const r = c[0].getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, tag: c[0].tagName.toLowerCase() };
+}"""
+
+
+class Report:
+    def __init__(self):
+        self.fails, self.warns, self.notes = [], [], []
+
+    def fail(self, key, what, fix):
+        if not any(f["id"] == key for f in self.fails):
+            self.fails.append({"id": key, "what": what, "fix": fix})
+
+    def warn(self, key, what, fix):
+        if not any(f["id"] == key for f in self.warns):
+            self.warns.append({"id": key, "what": what, "fix": fix})
+
+    def note(self, text):
+        if text not in self.notes:
+            self.notes.append(text)
+
+
+def serve(folder: Path):
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(folder)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def same_page(a: str, b: str) -> bool:
+    return a.split("#")[0].split("?")[0] == b.split("#")[0].split("?")[0]
+
+
+def tap(page, view, x, y):
+    if view == "phone":
+        page.touchscreen.tap(x, y)
+    else:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.up()
+
+
+def items(page, view, a, rep: Report, kind_of_page: str, out: dict):
+    """Open an item, then close it four ways."""
+    hard = rep.fail if kind_of_page == "map" else rep.warn
+    op = page.evaluate(OPENER, a.open)
+    if not op and view == "phone":       # the list is under a sheet at its peek: step the sheet up once
+        sh = page.evaluate("() => { const e = document.querySelector('[data-k-rest=peek]'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 14 }; }")
+        if sh:
+            tap(page, view, sh["x"], sh["y"])
+            page.wait_for_timeout(500)
+            op = page.evaluate(OPENER, a.open)
+    if not op:
+        if kind_of_page == "map" and view == "desktop":
+            rep.fail("openers", "nothing on the page is marked as opening an item, so the detail contract could not be measured",
+                     'put data-k-item="<id>" on rows and markers that open an item (or pass --open CSS)')
+        return
+    before = page.evaluate(STATE, a.detail)
+    if before["open"]:           # a default item is open: close it first so the entry is clean
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(500)
+        before = page.evaluate(STATE, a.detail)
+        op = page.evaluate(OPENER, a.open) or op
+
+    def opened(st):
+        return st["open"] if st["known"] else st["href"] != before["href"]
+
+    tap(page, view, op["x"], op["y"])
+    page.wait_for_timeout(450)
+    st = page.evaluate(STATE, a.detail)
+    out["opener"] = op["id"]
+    if not opened(st):
+        rep.note(f"{view}: clicking the first opener ({op['id'] or 'unnamed'}) opened nothing that could be seen; item checks skipped")
+        return
+    out["detail"] = st.get("kind") or "unmarked"
+    if abs(st["scrollY"] - before["scrollY"]) > 1:
+        rep.fail("jump", f"{view}: opening an item moved the page by {round(st['scrollY'] - before['scrollY'])} px", "never scroll on a click: no scrollIntoView, no hash navigation; write the address with history.pushState (K.detail does)")
+    if st["href"] == before["href"]:
+        hard("address", f"{view}: opening an item did not change the address", "name the open item in the URL (#id): K.detail from the hosted page.js writes it and keeps Back inside the site")
+    if view == "phone":
+        if kind_of_page == "map" and st.get("rect"):
+            r = st["rect"]
+            sheet = st.get("kind") == "sheet" or (r["bottom"] >= st["vh"] - 2 and r["w"] >= st["vw"] - 2)
+            if not sheet:
+                rep.fail("phone-sheet", f"phone: the detail is not a bottom sheet (it is {round(r['w'])}×{round(r['h'])} at y={round(r['top'])})", "on phones the detail is a sheet anchored to the bottom, full width, with three rests (K.sheet)")
+        return
+    # Esc
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+    s2 = page.evaluate(STATE, a.detail)
+    if opened(s2):
+        hard("esc", "Esc did not close the open item", "Esc closes every detail (K.detail handles it); a list panel goes back to its list")
+        return
+    # Back
+    op = page.evaluate(OPENER, a.open) or op
+    tap(page, view, op["x"], op["y"])
+    page.wait_for_timeout(450)
+    if not opened(page.evaluate(STATE, a.detail)):
+        rep.note("the item did not open a second time; Back not measured")
+        return
+    try:
+        page.go_back(wait_until="commit", timeout=4000)
+    except Exception:
+        pass
+    page.wait_for_timeout(600)
+    if not same_page(page.url, before["href"]) or page.url.startswith(("about:", "chrome:")):
+        rep.fail("back", "browser Back left the site instead of closing the open item", "push one history entry when an item opens and close it on popstate (K.detail does); switching items replaces the entry")
+        return
+    s3 = page.evaluate(STATE, a.detail)
+    if opened(s3):
+        hard("back", "browser Back did not close the open item", "close the detail on popstate (K.detail does)")
+    else:
+        try:
+            page.go_forward(wait_until="commit", timeout=4000)
+        except Exception:
+            pass
+        page.wait_for_timeout(600)
+        if not opened(page.evaluate(STATE, a.detail)):
+            rep.warn("forward", "browser Forward did not reopen the item", "restore the item from the address on popstate (K.detail does)")
+    # a click outside
+    st = page.evaluate(STATE, a.detail)
+    if not opened(st):
+        op = page.evaluate(OPENER, a.open) or op
+        tap(page, view, op["x"], op["y"])
+        page.wait_for_timeout(450)
+        st = page.evaluate(STATE, a.detail)
+    kind = st.get("kind")
+    if not st.get("open") or kind not in ("card", "drawer", "panel"):
+        if st.get("open") and not kind:
+            rep.note('the open surface carries no data-k-detail, so the click-outside rule could not be chosen; mark it card, panel or drawer')
+        return
+    pt = page.evaluate(EMPTY, a.detail)
+    if not pt:
+        rep.note("no empty spot found for the click-outside test")
+        return
+    tap(page, view, pt["x"], pt["y"])
+    page.wait_for_timeout(700)
+    still = page.evaluate(STATE, a.detail)["open"]
+    out["outside"] = "stays" if still else "closes"
+    if kind in ("card", "drawer") and still:
+        (rep.fail if kind == "card" else rep.warn)("outside", f"a click outside the open {kind} did not close it", "a floating card or drawer closes on a click outside it (K.detail kind card/drawer; with page.js loaded the kit drawer does it too)")
+    if kind == "panel" and not still:
+        rep.note("the list panel closed on a click on empty map (types.md keeps it open; fine if the owner asked for it on this site)")
+
+
+def check_map(page, view, a, rep: Report, out: dict):
+    m = page.evaluate(FIND_MAP, a.map)
+    if not m:
+        rep.fail("map", f"{view}: no map found on the page", "type map needs a map on the first screen (mark a hand-made one with data-k-map), or the page is another type")
+        return
+    if m["top"] > m["vh"] * 0.9:
+        rep.fail("map-first", f"{view}: the map starts at y={round(m['top'])}, below the first screen", "on a map page the map is the first screen; a page that opens with a cover is a story with a map in it")
+        return
+    out["map"] = {"w": round(m["w"]), "h": round(m["h"]), "top": round(m["top"]), "window": [m["vw"], m["vh"]]}
+    if m["top"] > 60:
+        rep.fail(f"{view}-band", f"{view}: {round(m['top'])} px sit above the map (nav bar and anything under it)", "nav bar at most 56 px and nothing between it and the map: move headlines, tickers and chip rows into the panel or onto the map")
+    if m["left"] > 1 or m["right"] < m["vw"] - 2:
+        rep.fail(f"{view}-width", f"{view}: the map is {round(m['w'])} px wide in a {m['vw']} px window", "the map runs edge to edge; the panel floats over it instead of taking a column")
+    if m["bottom"] < m["vh"] - 2:
+        rep.fail(f"{view}-height", f"{view}: the map ends at y={round(m['bottom'])} of {m['vh']}", "the map reaches the bottom of the window: height calc(100svh - nav)")
+    if view != "desktop":
+        return
+    p = page.evaluate(FIND_PANEL)
+    if p:
+        out["panel"] = {"w": round(p["w"]), "left": round(p["left"])}
+        beside = p["left"] >= m["right"] - 2 or p["right"] <= m["left"] + 2
+        if beside:
+            rep.fail("panel-beside", f"the {round(p['w'])} px panel sits beside the map and takes that width from it", "float the panel over the map's right edge (position absolute inside the map's stage, 12-16 px margin)")
+        if p["w"] > 404:
+            rep.warn("panel-width", f"the panel is {round(p['w'])} px wide", "360-400 px")
+        if p["left"] + p["w"] / 2 < m["vw"] / 2:
+            rep.warn("panel-side", "the panel is on the left", "the panel floats on the right; zoom and legend take the left")
+    mk = page.evaluate(MARKERS)
+    out["markers"] = mk
+    if mk["overlapping"]:
+        rep.fail("markers", f"{mk['overlapping']} pairs of markers sit on top of each other at the opening view", "cluster near markers (Leaflet.markercluster, or a MapLibre source with cluster: true); a cluster click zooms to its bounds")
+
+
+def check_film(page, view, a, rep: Report, out: dict):
+    pl = page.evaluate(PLAYER, a.open)
+    if not pl:
+        rep.fail("play", f"{view}: no play control found", "a film page offers its film on the first screen: a button with data-k-play (K.theater)")
+        return
+    y0 = page.evaluate("scrollY")
+    href0 = page.url
+    tap(page, view, pl["x"], pl["y"])
+    v = None
+    for _ in range(12):
+        page.wait_for_timeout(400)
+        v = page.evaluate(VIDEO)
+        if v["videos"] and v["videos"][0]["playing"] and v["videos"][0]["t"] > 0:
+            break
+    vids = [x for x in v["videos"] if not x["bg"]] or v["videos"]
+    if not vids:
+        rep.fail("play", f"{view}: pressing the play control showed no video", "the play control opens the full-window player (K.theater)")
+        return
+    top = vids[0]
+    if not top["playing"]:
+        rep.note(f"{view}: the film did not start in the test browser; its size was measured paused")
+    out["film"] = {"w": round(top["w"]), "h": round(top["h"]), "window": [v["vw"], v["vh"]], "share_of_width": round(100 * top["w"] / v["vw"])}
+    fills = top["w"] >= v["vw"] * 0.98 or top["h"] >= v["vh"] * 0.98
+    if not fills:
+        rep.fail(f"{view}-film-size", f"{view}: the playing picture is {round(top['w'])}×{round(top['h'])} in a {v['vw']}×{v['vh']} window ({round(100 * top['w'] / v['vw'])}% of its width)",
+                 "play in the full-window player: black ground, the frame as large as it fits (K.theater); never in a drawer, a card or a column")
+    if view != "desktop":
+        return
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(600)
+    v2 = page.evaluate(VIDEO)
+    big = [x for x in v2["videos"] if not x["bg"] and x["playing"] and (x["w"] >= v2["vw"] * 0.98 or x["h"] >= v2["vh"] * 0.98)]
+    if big:
+        rep.fail("film-esc", "Esc did not leave the player", "Esc, the back arrow and browser Back all return to the page (K.theater)")
+    elif abs(v2["scrollY"] - y0) > 1:
+        rep.fail("film-return", f"leaving the player moved the page by {round(v2['scrollY'] - y0)} px", "return to the scroll position the page had")
+    if not same_page(page.url, href0):
+        rep.fail("film-back", "leaving the player left the page", "the player is a layer on the page with its own history entry")
+
+
+def run(a) -> dict:
+    from playwright.sync_api import sync_playwright
+    rep, out = Report(), {}
+    t = a.target
+    srv = None
+    if t.startswith(("http://", "https://")):
+        url = t
+    else:
+        src = Path(t).resolve()
+        srv = serve(src.parent)
+        url = f"http://127.0.0.1:{srv.server_address[1]}/{src.name}"
+    out["url"] = t
+    with sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=["--mute-audio"])
+        except Exception:
+            browser = p.chromium.launch(args=["--mute-audio"])
+            rep.note("system Chrome not found; the bundled Chromium cannot play H.264, so films may be measured paused")
+        state = None
+        if a.login:
+            try:
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+                from falcon_login import storage_state
+                state = storage_state("page_check")
+            except Exception as e:
+                rep.note(f"--login: no fresh login ({str(e)[:100]})")
+        for view in [v.strip() for v in a.views.split(",") if v.strip()]:
+            ctx = browser.new_context(**VIEWS[view], **({"storage_state": state} if state else {}))
+            if a.storage:
+                pairs = dict(kv.split("=", 1) for kv in a.storage)
+                ctx.add_init_script("try{const p=%s;for(const k in p)localStorage.setItem(k,p[k])}catch(e){}" % json.dumps(pairs))
+            if a.page_js:
+                body = Path(a.page_js).read_text(encoding="utf-8")
+                ctx.route("**/kit/page.js", lambda route: route.fulfill(body=body, content_type="application/javascript"))
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)[:160]))
+            try:
+                page.goto(url, wait_until="networkidle", timeout=45000)
+            except Exception as e:
+                if "Timeout" not in str(e):
+                    raise
+                rep.note(f"{view}: network never went idle in 45 s; measured anyway")
+            if "/_falcon-auth/" in page.url:
+                out["gated"] = True
+                rep.fail("gated", "the page is behind the Falconshire login", "rerun with --login, or check the local build")
+                ctx.close()
+                break
+            page.wait_for_timeout(a.wait)
+            for sel in a.click:
+                page.click(sel, timeout=5000)
+                page.wait_for_timeout(500)
+            meta = page.evaluate(META)
+            kind = a.type or (meta["type"] or "").strip().lower() or None
+            if view == a.views.split(",")[0].strip():
+                out["type"], out["look"] = kind, meta["look"] or (LOOK.get(kind, "showcase") if kind else None)
+                if not kind:
+                    rep.fail("type", "the page does not say what type it is", 'add <meta name="page-type" content="…"> (types.md: report, tool, map, catalog, film, story, hub, slides, game, or free with page-type-why)')
+                elif kind not in TYPES:
+                    rep.fail("type", f'unknown page-type "{kind}"', "one of: " + ", ".join(TYPES))
+                elif kind == "free" and not (meta["why"] and meta["look"]):
+                    rep.fail("free", "page-type free without its reason or look", 'add <meta name="page-type-why" content="one sentence"> and <meta name="page-look">')
+            if page.evaluate(SOUND):
+                rep.fail("sound", f"{view}: something plays with sound before any tap", "sound starts only from the visitor's tap; a preview loop is muted")
+            res = out.setdefault(view, {})
+            try:
+                if kind == "map":
+                    check_map(page, view, a, rep, res)
+                if kind == "film":
+                    check_film(page, view, a, rep, res)
+                else:
+                    v = page.evaluate(VIDEO)
+                    small = [x for x in v["videos"] if not x["bg"] and not x["inPlayer"] and x["w"] < min(640, v["vw"] - 32) * 0.95]
+                    if small and view == "desktop":
+                        rep.warn("video-small", f"an inline video is {round(small[0]['w'])} px wide", "show a film at least as wide as the text column, and open the full-window player from it (film.md)")
+                    if kind != "film":
+                        items(page, view, a, rep, kind or "", res)
+            except Exception as e:
+                rep.note(f"{view}: check stopped: {str(e).splitlines()[0][:160]}")
+            if errors:
+                rep.note(f"{view}: page errors: " + "; ".join(errors[:3]))
+            if a.shots:
+                Path(a.shots).mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(Path(a.shots) / f"page-check-{view}.png"))
+            ctx.close()
+        browser.close()
+    if srv:
+        srv.shutdown()
+    out.update(fails=rep.fails, warns=rep.warns, notes=rep.notes, **{"pass": not rep.fails})
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("target")
+    ap.add_argument("--type", choices=TYPES, help="override or supply the page's type")
+    ap.add_argument("--views", default="desktop,phone")
+    ap.add_argument("--login", action="store_true", help="fresh Falconshire login for a protected live URL")
+    ap.add_argument("--open", metavar="CSS", help="what to click to open an item, or the play control on a film page")
+    ap.add_argument("--detail", metavar="CSS", help="the detail surface, on a page that does not mark it")
+    ap.add_argument("--map", metavar="CSS", help="the map element, when it is not found by itself")
+    ap.add_argument("--click", action="append", default=[], metavar="SELECTOR", help="click first (a tab or a cover that hides the page); repeatable")
+    ap.add_argument("--storage", action="append", default=[], metavar="KEY=VALUE")
+    ap.add_argument("--wait", type=int, default=1200, help="ms to wait after load")
+    ap.add_argument("--page-js", metavar="FILE", help="serve this local file as the hosted kit/page.js")
+    ap.add_argument("--shots", metavar="DIR", help="save one screenshot per view at the end of its checks")
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    out = run(a)
+    print(json.dumps(out, ensure_ascii=False))
+    sys.exit(0 if out["pass"] else 1)
+
+
+if __name__ == "__main__":
+    main()

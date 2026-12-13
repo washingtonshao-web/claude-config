@@ -389,6 +389,13 @@ def login_state(p, report):
     return None
 
 
+# Page types (types.md) and the look each one takes unless the page sets page-look.
+PAGE_TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "free"]
+TYPE_LOOK = {"report": "report", "tool": "tool", "slides": "report"}
+PAGE_META_JS = r"""() => { const g = n => ((document.querySelector('meta[name="' + n + '"]') || {}).content || '').trim().toLowerCase();
+  return { type: g('page-type'), look: g('page-look') }; }"""
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("target")
@@ -401,7 +408,9 @@ def main() -> None:
     ap.add_argument("--login", action="store_true",
                     help="reuse the Falconshire login saved in ~/.claude/playwright-profile (password-protected live pages)")
     ap.add_argument("--look", choices=["report", "showcase", "tool"],
-                    help="the page's look (SKILL.md): adds the first-screen floor for that look to the hard checks")
+                    help="the page's look (SKILL.md): adds the first-screen floor for that look to the hard checks; "
+                         "left out, it comes from the page's own <meta name=\"page-type\"> / page-look (types.md)")
+    ap.add_argument("--type", choices=PAGE_TYPES, help="the page's type (types.md) when the page does not say it itself")
     ap.add_argument("--log", metavar="DIR", help="folder for design-log.csv when the target is a URL (default: beside a local file)")
     ap.add_argument("--verdict", help="the reviewer's verdict in one line; appended to design-log.csv beside the page")
     a = ap.parse_args()
@@ -462,6 +471,14 @@ def main() -> None:
                 ctx.close()
                 break
             page.wait_for_timeout(a.wait)
+            if "type" not in report:   # once per run: the page says its own type and look, so nobody has to pass them along
+                meta = page.evaluate(PAGE_META_JS)
+                report["type"] = a.type or (meta["type"] if meta["type"] in PAGE_TYPES else None)
+                if not a.look and report["type"]:
+                    a.look = meta["look"] if meta["look"] in ("report", "showcase", "tool") else TYPE_LOOK.get(report["type"], "showcase")
+                report["look"] = a.look
+                if not report["type"]:
+                    report.setdefault("notes", []).append('no page-type: add <meta name="page-type" content="..."> (types.md) so every check knows the type')
             res = page.evaluate(CHECKS_JS, not name.startswith("desktop"))
             tells = page.evaluate(AI_TELLS_JS)
             if tells:
@@ -504,10 +521,10 @@ def main() -> None:
         first = not log.exists()
         with log.open("a", encoding="utf-8", newline="") as fh:
             if first:
-                fh.write("date,page,look,checks,failed,verdict\n")
+                fh.write("date,page,look,checks,failed,verdict,type\n")
             cell = lambda s: '"' + str(s).replace('"', "'") + '"'
             fh.write(",".join([f"{datetime.datetime.now():%Y-%m-%d %H:%M}", src.name if src.is_file() else url, a.look or "", "pass" if not hard else "fail",
-                               cell("; ".join(dict.fromkeys(fails))), cell(a.verdict or "")]) + "\n")
+                               cell("; ".join(dict.fromkeys(fails))), cell(a.verdict or ""), report.get("type") or ""]) + "\n")
         report["log"] = str(log)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     sys.exit(1 if hard else 0)

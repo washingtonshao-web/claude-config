@@ -6,11 +6,13 @@ description: My visual design rules for anything I will look at - websites, maps
 # Design
 
 ## How to use this skill
-1. Decide the page's **look** from its purpose (next section) and say it in your first line of work.
+1. Decide the page's **type** (`types.md`: nine types, or `free` with a reason when none fits) and its **look** from its purpose (next section). Say both in your first line of work and write the type into the page (`<meta name="page-type">`); every later check reads it from there.
 2. Read this file, then only the reference files for what you are producing. **In Codex, also read `references/codex.md`**: it replaces the steps that name Claude tools.
 
 | Output | Also read |
 |---|---|
+| Any web page or Artifact (always) | `types.md`: the type's skeleton, and how details open and close on every type |
+| A film page, or a film on any page | `film.md` |
 | A page with the report look (research, brief, data atlas, decision page) | `web.md`, `kit-reference.md`, `charts.md` |
 | A page with the showcase look (home or hub page, travel, story or history atlas, catalog or 图鉴, game, film page, personal dashboard or tool) | `showcase.md`, `shelf.md`, `images.md` (plus `kit-reference.md` for the components you reuse) |
 | Any map (atlas, drill-down, route, bubbles) | `maps.md` |
@@ -64,7 +66,7 @@ The kit at `E:\Claude\sites\_kit` (`v1.css`, `v1.js`, `styles/editorial.css`, `m
 - **Phones.** Benchmark: iPhone 18 Pro Max in Safari (440 pt wide, ~760 pt visible first screen); must still work at 375. `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`; 16px side gutter; no horizontal page scroll; tap targets at least 44px; inputs at least 16px; `dvh`/`svh`, not `vh`, for full-screen blocks; fixed bars pad with `env(safe-area-inset-*)`; nothing that works only on hover; wide tables scroll inside their own box or stack.
 - **Contrast.** Text at least 4.5:1 against its background, measured on the image when text sits on a picture; chart marks at least 3:1.
 - **Chinese typography.** Space between Chinese and Latin text or numbers ("出口 1,726 亿美元"); full-width punctuation in Chinese sentences; thousands separators; dates as 2026年6月 or 2026-06; units in the subtitle or right after the number. No uppercase or wide letter-spacing on Chinese.
-- **Interaction feel.** A click never jumps the page; panels have Back as well as Close; no dark overlay behind side panels; nothing flashes white between states; anything clicked responds within 150 ms. Over a map the wheel zooms at once, with no click and no Ctrl, and the page is never trapped (`maps.md`).
+- **Interaction feel.** A click never jumps the page; panels have Back as well as Close; no dark overlay behind side panels; nothing flashes white between states; anything clicked responds within 150 ms. A floating card or drawer closes on a click outside it, and the address names the open item (`types.md`). Over a map the wheel zooms at once, with no click and no Ctrl, and the page is never trapped (`maps.md`).
 - **Honesty.** Every figure and table has a source line. Label illustrative data 示例.
 - **Website Library labels.** A site's library title, description, category and tags follow `publisher/METADATA-STYLE.md` in the GitHub repo washingtonshao-web/model-switchboard.
 
@@ -95,4 +97,4 @@ The words have their own AI look: `writing.md`, and the de-ai skill for a full p
 A correction I give on one site is recorded with that site (its qc ledger or STATE.md) and fixed there. It becomes a rule in this skill only when the same thing comes up on a second site or I say it is general; a choice I make for one piece ("这次用这个字体") is not a rule for the next. A promoted rule that can be measured becomes a check in `scripts/shoot.py`; a sentence is the fallback.
 
 ## Before delivery
-Run `review.md`: the measured checks with `--look`, the click test on any page with a control, the short checklist, then the reviewer's verdict for anything published or delivered as finished. Close the delivery with one plain line: the look, checks passed, controls clicked, reviewer and verdict.
+Run `review.md`: the measured checks (`shoot.py` and `page_check.py` read the type and look from the page), the click test on any page with a control, the short checklist, then the reviewer's verdict for anything published or delivered as finished. Close the delivery with one plain line: the type and look, checks passed, controls clicked, reviewer and verdict.

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Starter for the map type (design skill: types.md, maps.md). Copy it, then replace the title, ITEMS, the
+     marker and the card with the site's own, and give the page its look. Keep the wiring marked KEEP. -->
+<meta name="page-type" content="map">
+<meta name="page-look" content="report">
+<title>站名</title>
+<link rel="stylesheet" href="kit/v1.css">
+<script src="kit/v1.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; overflow: hidden; }                       /* the map is the page; add a section below it and remove this to let the page scroll */
+  .mp-nav { height: 48px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--k-surface); border-bottom: 1px solid var(--k-line); }
+  .mp-nav b { font-size: var(--k-fs-md); }
+  .mp-nav__right { margin-left: auto; display: flex; gap: 8px; }   /* tabs, version and language switches live here */
+  .mp-stage { position: relative; height: calc(100svh - 48px); }
+  #map { position: absolute; inset: 0; }
+  /* KEEP: one panel floating over the map's right edge, 360-400 px, scrolling inside itself */
+  .mp-panel { position: absolute; z-index: 5; top: 12px; right: 12px; bottom: 12px; width: 380px; display: flex; flex-direction: column;
+    background: var(--k-surface); color: var(--k-ink); border: 1px solid var(--k-line); border-radius: var(--k-r-md); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); overflow: hidden; }
+  .mp-panel[data-folded="true"] { display: none; }
+  .mp-panel__head { padding: 14px 16px 10px; border-bottom: 1px solid var(--k-line); display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: start; }
+  .mp-panel__head h1 { margin: 0; font-size: var(--k-fs-lg); line-height: 1.3; }
+  .mp-panel__head p { margin: 0; grid-column: 1 / -1; font-size: var(--k-fs-sm); color: var(--k-ink-2); }
+  .mp-panel__body { flex: 1; min-height: 0; overflow-y: auto; }
+  .mp-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; min-height: 44px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--k-line);
+    background: none; color: inherit; font: inherit; font-size: var(--k-fs-sm); text-align: left; cursor: pointer; }
+  .mp-row:hover, .mp-row[data-hot="true"] { background: var(--k-accent-soft); }
+  .mp-row b { font-weight: 600; }
+  .mp-detail { padding: 12px 16px 20px; }
+  .mp-detail__bar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .mp-detail h2 { margin: 4px 0 8px; font-size: var(--k-fs-xl); }
+  .mp-unfold { position: absolute; z-index: 5; top: 12px; right: 12px; }
+  .mp-unfold[hidden] { display: none; }
+  /* KEEP: zoom and reset top left, legend bottom left */
+  .mp-ctl { position: absolute; z-index: 4; top: 12px; left: 12px; display: grid; gap: 4px; }
+  .mp-ctl button { width: 40px; height: 40px; border: 1px solid var(--k-line-strong); border-radius: 6px; background: var(--k-surface); color: var(--k-ink); font: 600 18px/1 var(--k-font); cursor: pointer; }
+  .mp-legend { position: absolute; z-index: 4; left: 12px; bottom: 28px; padding: 8px 12px; background: var(--k-surface); border: 1px solid var(--k-line); border-radius: 6px; font-size: var(--k-fs-xs); color: var(--k-ink-2); }
+  /* markers: DOM elements, so they can be clicked, lit and measured; replace the dot with a photo or an icon on a showcase map */
+  .mp-pin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; background: var(--k-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); cursor: pointer; padding: 0; }
+  .mp-pin[data-hot="true"], .mp-pin[data-on="true"] { width: 24px; height: 24px; outline: 3px solid rgba(255, 255, 255, .85); }
+  .mp-cluster { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 17px; border: 2px solid #fff; background: var(--k-ink); color: var(--k-surface); font: 600 14px/30px var(--k-font); text-align: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+  @media (max-width: 719px) {
+    .mp-ctl button { width: 44px; height: 44px; }
+    .mp-legend { display: none; }
+    .mp-unfold { display: none; }
+    /* KEEP: on phones the panel is the bottom sheet; K.sheet places it */
+    .mp-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; border-radius: 14px 14px 0 0; border-width: 1px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+    .mp-panel__head { cursor: grab; }
+    .mp-panel__head::before { content: ""; grid-column: 1 / -1; justify-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--k-line-strong); margin-bottom: 4px; }
+    #fold { display: none; }
+  }
+</style>
+</head>
+<body class="k">
+<header class="mp-nav"><b>站名</b><div class="mp-nav__right"></div></header>
+<main class="mp-stage">
+  <div id="map"></div>
+  <div class="mp-ctl"><button id="zin" type="button" aria-label="放大">+</button><button id="zout" type="button" aria-label="缩小">−</button><button id="zreset" type="button" aria-label="复位">⟲</button></div>
+  <div class="mp-legend">示例数据 · 圆点为城市</div>
+  <button class="k-btn mp-unfold" id="unfold" type="button" hidden>列表</button>
+  <aside class="mp-panel" id="panel">
+    <div class="mp-panel__head">
+      <h1>一句话结论写在这里</h1>
+      <button class="k-btn k-btn--icon" id="fold" type="button" aria-label="收起面板">›</button>
+      <p>度量、单位、时期。示例数据。</p>
+    </div>
+    <div class="mp-panel__body" id="body">
+      <div id="list"></div>
+      <div class="mp-detail" id="detail" hidden>
+        <div class="mp-detail__bar"><button class="k-btn" id="back" type="button">‹ 返回</button><button class="k-btn k-btn--icon" id="close" type="button" aria-label="关闭">✕</button></div>
+        <h2 id="d-title"></h2>
+        <dl class="k-facts" id="d-facts"></dl>
+      </div>
+    </div>
+  </aside>
+</main>
+<script src="kit/map/basemap.js"></script>
+<script src="https://tiles.falconshire.com/kit/page.js"></script>
+<script>
+// Replace with the site's own records. More than about 30: add a search box at the top of the panel body, pinned.
+var ITEMS = [
+  { id: "beijing", n: "北京", v: 43.8, at: [116.40, 39.90] }, { id: "tianjin", n: "天津", v: 16.7, at: [117.20, 39.13] },
+  { id: "shanghai", n: "上海", v: 47.2, at: [121.47, 31.23] }, { id: "suzhou", n: "苏州", v: 24.7, at: [120.58, 31.30] },
+  { id: "nanjing", n: "南京", v: 17.4, at: [118.79, 32.06] }, { id: "hangzhou", n: "杭州", v: 20.1, at: [120.16, 30.27] },
+  { id: "guangzhou", n: "广州", v: 30.4, at: [113.26, 23.13] }, { id: "shenzhen", n: "深圳", v: 34.6, at: [114.06, 22.54] },
+  { id: "chengdu", n: "成都", v: 22.1, at: [104.07, 30.57] }, { id: "chongqing", n: "重庆", v: 30.1, at: [106.55, 29.56] },
+  { id: "wuhan", n: "武汉", v: 20.0, at: [114.31, 30.59] }, { id: "xian", n: "西安", v: 12.0, at: [108.94, 34.34] }
+];
+var BY = {}; ITEMS.forEach(function (d) { BY[d.id] = d; });
+var phone = matchMedia("(max-width: 719px)");
+var $ = function (id) { return document.getElementById(id); };
+var panel = $("panel"), list = $("list"), detail = $("detail"), body = $("body"), listTop = 0, map = null, pins = {};
+
+ITEMS.slice().sort(function (a, b) { return b.v - a.v; }).forEach(function (d) {
+  var r = document.createElement("button");
+  r.className = "mp-row"; r.type = "button"; r.setAttribute("data-k-item", d.id);
+  r.innerHTML = "<b></b><span class='k-num'></span>"; r.firstChild.textContent = d.n; r.lastChild.textContent = d.v.toFixed(1);
+  list.appendChild(r);
+});
+
+// KEEP: one sheet on phones, one detail contract everywhere (hosted page.js)
+var sheet = K.sheet(panel, { handle: ".mp-panel__head", body: "#body" });
+var card = K.detail({
+  el: panel,
+  kind: function () { return phone.matches ? "sheet" : "panel"; },   // panel: a click on empty map leaves it; sheet: it drops to the peek
+  collapse: function () { sheet.to("peek"); },
+  show: function (id) {
+    var d = BY[id]; if (!d) return false;                              // unknown ids (a section anchor) are not ours
+    if (detail.hidden) listTop = body.scrollTop;
+    $("d-title").textContent = d.n;
+    $("d-facts").innerHTML = "<div class='k-fact'><dt>示例值</dt><dd></dd></div>"; $("d-facts").querySelector("dd").textContent = d.v.toFixed(1);
+    list.hidden = true; detail.hidden = false; body.scrollTop = 0;
+    panel.removeAttribute("data-folded"); $("unfold").hidden = true;
+    if (phone.matches && sheet.rest === "peek") sheet.to("half");
+    light(id, "data-on");
+    if (map) map.easeTo({ center: d.at, padding: pad(), duration: 300 });
+  },
+  hide: function () { detail.hidden = true; list.hidden = false; body.scrollTop = listTop; light(null, "data-on"); }
+});
+function light(id, attr) {
+  document.querySelectorAll("[" + attr + "]").forEach(function (e) { e.removeAttribute(attr); });
+  if (id) document.querySelectorAll('[data-k-item="' + id + '"]').forEach(function (e) { e.setAttribute(attr, "true"); });
+}
+function pad() { return phone.matches ? { bottom: Math.round(innerHeight * 0.5) } : { right: panel.hasAttribute("data-folded") ? 0 : 404 }; }
+
+document.addEventListener("click", function (e) {
+  var t = e.target.closest("[data-k-item]");
+  if (t) card.open(t.getAttribute("data-k-item"), { from: t });
+});
+// KEEP: rows and markers light each other
+["pointerover", "pointerout"].forEach(function (n) {
+  document.addEventListener(n, function (e) {
+    var t = e.target.closest && e.target.closest("[data-k-item]");
+    if (t) light(n === "pointerover" ? t.getAttribute("data-k-item") : null, "data-hot");
+  });
+});
+$("back").onclick = $("close").onclick = function () { card.close(); };
+$("fold").onclick = function () { panel.setAttribute("data-folded", "true"); $("unfold").hidden = false; };
+$("unfold").onclick = function () { panel.removeAttribute("data-folded"); $("unfold").hidden = true; };
+
+var HOME = [[73, 18], [135, 54]];
+K.basemap("#map", { bounds: HOME, quiet: true, controls: false, wheel: { panels: "#body" }, options: { cooperativeGestures: false } }).then(function (m) {
+  map = m;
+  var view = K.view(map);                                              // KEEP: the address carries the view
+  if (!view.restored) map.fitBounds(HOME, { padding: pad(), duration: 0 });
+  $("zin").onclick = function () { map.zoomIn(); }; $("zout").onclick = function () { map.zoomOut(); };
+  $("zreset").onclick = function () { map.fitBounds(HOME, { padding: pad() }); };
+  // KEEP: markers never sit on top of each other: a clustered source drawn as DOM markers
+  map.addSource("items", { type: "geojson", cluster: true, clusterRadius: 44, clusterMaxZoom: 12,
+    data: { type: "FeatureCollection", features: ITEMS.map(function (d) { return { type: "Feature", properties: { id: d.id }, geometry: { type: "Point", coordinates: d.at } }; }) } });
+  map.addLayer({ id: "items-hit", type: "circle", source: "items", paint: { "circle-radius": 1, "circle-opacity": 0 } });
+  function draw() {
+    if (!map.isSourceLoaded("items")) return;
+    var seen = {};
+    map.querySourceFeatures("items").forEach(function (f) {
+      var p = f.properties, key = p.cluster ? "c" + p.cluster_id : p.id;
+      if (seen[key]) return; seen[key] = true;
+      if (pins[key]) return;
+      var el = document.createElement("button"); el.type = "button";
+      if (p.cluster) {
+        el.className = "mp-cluster"; el.textContent = p.point_count; el.setAttribute("aria-label", p.point_count + " 个，点击放大");
+        el.onclick = function () { map.getSource("items").getClusterExpansionZoom(p.cluster_id).then(function (z) { map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3 }); }); };
+      } else {
+        el.className = "mp-pin"; el.setAttribute("data-k-item", p.id); el.setAttribute("aria-label", BY[p.id].n);
+        if (card.current === p.id) el.setAttribute("data-on", "true");
+      }
+      pins[key] = new maplibregl.Marker({ element: el }).setLngLat(f.geometry.coordinates).addTo(map);
+    });
+    Object.keys(pins).forEach(function (k) { if (!seen[k]) { pins[k].remove(); delete pins[k]; } });
+  }
+  map.on("render", draw); map.on("moveend", draw); draw();
+  card.restore();                                                      // a link that names an item opens it once the data is here
+});
+</script>
+</body>
+</html>

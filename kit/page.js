@@ -1,0 +1,432 @@
+/* Falconshire kit: page behaviours every site shares. ONE hosted copy, https://tiles.falconshire.com/kit/page.js,
+   so a fix reaches every site (rules: design skill types.md, maps.md, film.md; calls: kit-reference.md).
+
+   K.detail   one contract for anything that opens an item: the address names it, Esc and browser Back close it,
+              a click outside closes a card or drawer, drops a phone sheet, and leaves a list panel or a player alone
+   K.view     a Leaflet or MapLibre map's view in the address (#item@zoom/lat/lng)
+   K.sheet    phone bottom sheet with three rests (peek, half, full)
+   K.theater  full-window film player
+   With the kit's v1.js on the page, a k-drawer also closes on a click outside it.
+   Everything is opt-in except the drawer upgrade and [data-k-play]; a page without these calls is left alone. */
+(function () {
+  "use strict";
+  var K = window.K = window.K || {};
+  if (K.page && K.page.version) return;
+  K.page = { version: "1.0.0" };
+
+  var ctrls = [], stack = [];
+
+  /* ---------- address: #<item>@<zoom>/<lat>/<lng> ---------- */
+  var VIEW = /^(.*?)(?:@(-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?\/-?\d+(?:\.\d+)?))?$/;
+  function parseHash() {
+    var h = location.hash.slice(1);
+    try { h = decodeURIComponent(h); } catch (e) {}
+    var m = VIEW.exec(h) || [];
+    return { item: m[1] || "", view: m[2] || "" };
+  }
+  function writeHash(item, view, push, state) {
+    var h = encodeURIComponent(item).replace(/%3D/gi, "=").replace(/%2F/gi, "/") + (view ? "@" + view : "");
+    var url = location.pathname + location.search + (h ? "#" + h : "");
+    try { history[push ? "pushState" : "replaceState"](state === undefined ? null : state, "", url); } catch (e) {}
+  }
+  function withFlag(flag) {
+    var s = {}, old = history.state, k;
+    if (old && typeof old === "object") for (k in old) if (Object.prototype.hasOwnProperty.call(old, k)) s[k] = old[k];
+    if (flag) s.kDetail = flag; else delete s.kDetail;
+    return s;
+  }
+  function ownerOf(item) {
+    var owner = null, id = null, bare = null;
+    if (!item) return { owner: null, id: null };
+    ctrls.forEach(function (c) {
+      if (c.prefix && item.indexOf(c.prefix) === 0) { owner = c; id = item.slice(c.prefix.length); }
+      else if (!c.prefix && !bare) bare = c;
+    });
+    if (!owner && bare) { owner = bare; id = item; }
+    return { owner: owner, id: id };
+  }
+  function route() {
+    var o = ownerOf(parseHash().item);
+    ctrls.slice().forEach(function (c) { c._sync(c === o.owner ? o.id : null); });
+  }
+  window.addEventListener("popstate", function () {
+    route();
+    ctrls.slice().forEach(function (c) { c._settled(); });
+  });
+
+  /* ---------- what keeps a surface open ---------- */
+  function busy(el) {
+    if (!el) return false;
+    var media = el.querySelectorAll("video,audio"), i;
+    for (i = 0; i < media.length; i++) if (!media[i].paused && !media[i].ended && !media[i].muted) return true;
+    var fields = el.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]),textarea");
+    for (i = 0; i < fields.length; i++) if (fields[i].value !== fields[i].defaultValue) return true;
+    var a = document.activeElement;
+    if (a && el.contains(a) && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && a.type !== "search") return true;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed && sel.anchorNode && el.contains(sel.anchorNode)) return true;
+    return false;
+  }
+  function inside(el, node, extra) {
+    if (!node || !el) return false;
+    if (el.contains(node)) return true;
+    if (extra && node.closest) { try { if (node.closest(extra)) return true; } catch (e) {} }
+    return false;
+  }
+
+  /* ---------- K.detail ---------- */
+  var OUTSIDE = { card: "close", drawer: "close", sheet: "collapse", panel: "none", player: "none" };
+  K.detail = function (o) {
+    o = o || {};
+    var el = typeof o.el === "string" ? document.querySelector(o.el) : o.el;
+    var c = { el: el, current: null, prefix: o.prefix || "", _gen: 0 };
+    var from = null, closing = false, pending = null;
+    function kind() { return (typeof o.kind === "function" ? o.kind() : o.kind) || "card"; }
+    function mark() { if (c.el) c.el.setAttribute("data-k-detail", kind()); }
+    c.kind = kind;
+    c.outside = function () { return (typeof o.outside === "function" ? o.outside() : o.outside) || OUTSIDE[kind()] || "none"; };
+    c.inside = o.inside || null;
+    c.collapse = function () { if (o.collapse) o.collapse(); };
+    c.guarded = function () { return (o.guard && o.guard()) || busy(c.el); };
+    mark();
+
+    function show(id, restored) {
+      if (o.show && o.show(id, { restored: !!restored, from: from }) === false) return false;
+      c.current = id; c._gen++;
+      mark();
+      if (c.el) c.el.setAttribute("data-k-item-open", id);
+      var i = stack.indexOf(c); if (i >= 0) stack.splice(i, 1);
+      stack.push(c);
+      return true;
+    }
+    function hide() {
+      var was = c.current;
+      if (was == null) return;
+      c.current = null; c._gen++;
+      if (c.el) c.el.removeAttribute("data-k-item-open");
+      var i = stack.indexOf(c); if (i >= 0) stack.splice(i, 1);
+      if (o.hide) o.hide(was);
+      var f = from; from = null;
+      if (f && f.focus && document.contains(f)) { try { f.focus({ preventScroll: true }); } catch (e) {} }
+    }
+    function mine() { var w = ownerOf(parseHash().item); return w.owner === c && w.id === c.current; }
+
+    c.open = function (id, opts) {
+      id = String(id);
+      if (closing) { pending = { id: id, opts: opts }; return; }
+      if (c.current === id) return;
+      var switching = c.current != null;
+      if (!switching) from = (opts && opts.from) || document.activeElement;
+      if (!show(id, false)) return;
+      if (o.url === false) return;
+      if (switching) writeHash(c.prefix + id, parseHash().view, false, withFlag(history.state && history.state.kDetail));
+      else writeHash(c.prefix + id, parseHash().view, true, withFlag("pushed"));
+    };
+    c.close = function () {
+      if (c.current == null || closing) return;
+      if (o.url !== false && history.state && history.state.kDetail === "pushed" && mine()) {
+        closing = true;
+        history.back();           // popstate hides it; Forward opens it again
+        setTimeout(function () { if (closing) { closing = false; hide(); } }, 600);   // a browser that swallowed the Back
+        return;
+      }
+      var wasMine = o.url !== false && mine();
+      hide();
+      if (wasMine) writeHash("", parseHash().view, false, withFlag(null));
+    };
+    c.restore = function () {
+      var w = ownerOf(parseHash().item);
+      if (w.owner === c && w.id && c.current !== w.id) show(w.id, true);
+      return c.current;
+    };
+    c._sync = function (id) {
+      if (id == null || id === "") { hide(); return; }
+      if (c.current === id) return;
+      if (!show(id, true)) hide();
+    };
+    c._settled = function () {
+      closing = false;
+      if (pending) { var p = pending; pending = null; c.open(p.id, p.opts); }
+    };
+    c.dispose = function () {
+      var i = ctrls.indexOf(c); if (i >= 0) ctrls.splice(i, 1);
+      i = stack.indexOf(c); if (i >= 0) stack.splice(i, 1);
+    };
+    ctrls.push(c);
+    if (o.restore !== false) setTimeout(c.restore, 0);
+    return c;
+  };
+
+  /* ---------- a click outside: press and release both outside, almost no movement ---------- */
+  var down = null, drawerGen = 0, wrapped = false;
+  function wrapKit() {
+    if (wrapped || !window.kit || !window.kit.openDrawer) return;
+    wrapped = true;
+    var open = window.kit.openDrawer;
+    window.kit.openDrawer = function (id) { drawerGen++; return open.apply(this, arguments); };
+  }
+  function openDrawer() { return document.querySelector(".k-drawer[data-open='true']"); }
+  function afterClick(fn) {
+    var done = false;
+    function run() { if (done) return; done = true; document.removeEventListener("click", onClick, true); fn(); }
+    function onClick() { setTimeout(run, 0); }      // after the page's own click handlers
+    document.addEventListener("click", onClick, true);
+    setTimeout(run, 400);                           // no click followed (a prevented touch)
+  }
+  document.addEventListener("pointerdown", function (e) {
+    wrapKit();
+    var root = document.documentElement;
+    if (e.clientX >= root.clientWidth || e.clientY >= root.clientHeight) { down = null; return; }   // the page scrollbar
+    down = { x: e.clientX, y: e.clientY, t: e.target, touch: e.pointerType !== "mouse", drawer: openDrawer(), dgen: drawerGen,
+             gens: stack.map(function (c) { return [c, c._gen]; }) };
+  }, true);
+  document.addEventListener("pointercancel", function () { down = null; }, true);
+  document.addEventListener("pointerup", function (e) {
+    var d = down; down = null;
+    if (!d || e.button > 0) return;
+    var lim = d.touch ? 10 : 3;
+    if (Math.abs(e.clientX - d.x) > lim || Math.abs(e.clientY - d.y) > lim) return;
+    var up = e.target;
+    var topc = stack[stack.length - 1];
+    if (topc && topc.current != null && topc.kind() === "player") return;   // a player covers the window: nothing under it reacts
+    d.gens.forEach(function (pair) {
+      var c = pair[0], gen = pair[1], how = c.outside();
+      if (c !== topc || how === "none" || c.current == null) return;
+      if (inside(c.el, d.t, c.inside) || inside(c.el, up, c.inside)) return;
+      afterClick(function () {
+        if (c.current == null || c._gen !== gen || c.guarded()) return;   // the click opened something else, or the card is in use
+        if (how === "collapse") c.collapse(); else c.close();
+      });
+    });
+    var dr = d.drawer;
+    if (dr && window.kit && window.kit.closeDrawers && !dr.contains(d.t) && !dr.contains(up) &&
+        !(up.closest && up.closest("[data-k-open],.k-scrim"))) {
+      afterClick(function () {
+        if (drawerGen !== d.dgen || openDrawer() !== dr || busy(dr)) return;
+        window.kit.closeDrawers();
+      });
+    }
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.defaultPrevented || document.fullscreenElement) return;
+    var c = stack[stack.length - 1];
+    if (c && c.current != null) { e.preventDefault(); c.close(); }
+  });
+
+  /* ---------- K.view: the map's view in the address ---------- */
+  K.view = function (map, o) {
+    o = o || {};
+    var leaflet = typeof map.setView === "function" && typeof map.jumpTo !== "function";
+    var box = map.getContainer ? map.getContainer() : null, touched = false, timer = null, last = "";
+    function get() {
+      var c = map.getCenter(), z = map.getZoom(), p = Math.max(2, Math.ceil(z / 3) + 1);
+      return (Math.round(z * 10) / 10) + "/" + (+c.lat).toFixed(p) + "/" + (+c.lng).toFixed(p);
+    }
+    function set(v) {
+      var m = String(v).split("/").map(Number);
+      if (m.length !== 3 || m.some(isNaN)) return false;
+      if (leaflet) map.setView([m[1], m[2]], m[0], { animate: false });
+      else map.jumpTo({ center: [m[2], m[1]], zoom: m[0] });
+      last = v;
+      return true;
+    }
+    function touch() { touched = true; }
+    function moved() {
+      if (!touched) return;        // the page's own opening fit does not rewrite the address
+      clearTimeout(timer);
+      timer = setTimeout(function () { last = get(); writeHash(parseHash().item, last, false, history.state); }, o.delay || 250);
+    }
+    function pop() { var v = parseHash().view; if (v && v !== last) set(v); }
+    var start = parseHash().view, restored = start ? set(start) : false;
+    if (box) ["pointerdown", "wheel", "keydown", "touchstart"].forEach(function (n) { box.addEventListener(n, touch, { passive: true, capture: true }); });
+    else touched = true;
+    map.on("moveend", moved);
+    window.addEventListener("popstate", pop);
+    return { get: get, set: set, restored: restored,
+             dispose: function () { clearTimeout(timer); if (map.off) map.off("moveend", moved); window.removeEventListener("popstate", pop); } };
+  };
+
+  /* ---------- K.sheet: phone bottom sheet, three rests ---------- */
+  K.sheet = function (el, o) {
+    el = typeof el === "string" ? document.querySelector(el) : el;
+    o = o || {};
+    if (!el) return null;
+    var mq = window.matchMedia(o.media || "(max-width: 719px)");
+    var handle = (o.handle && el.querySelector(o.handle)) || el.querySelector("[data-k-sheet-handle]") || el.firstElementChild || el;
+    var body = (o.body && el.querySelector(o.body)) || el.querySelector("[data-k-sheet-body]");
+    var order = ["peek", "half", "full"], rest = o.start || "peek", drag = null, on = false;
+    var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function vh() { return window.innerHeight; }
+    function shown(r) {             // px of the sheet in view at a rest
+      var h = vh();
+      return r === "full" ? Math.round(h * (o.full || 0.92)) : r === "half" ? Math.round(h * (o.half || 0.5)) : Math.min(o.peek || 112, Math.round(h * 0.3));
+    }
+    function place(px, animate) {
+      el.style.transition = animate && !calm ? "transform .26s cubic-bezier(.2,.8,.2,1)" : "none";
+      el.style.transform = "translateY(" + Math.round(shown("full") - px) + "px)";
+      if (body) body.style.maxHeight = Math.max(0, Math.round(px - (handle !== el ? handle.offsetHeight : 0))) + "px";
+    }
+    function apply(animate) {
+      if (!on) return;
+      el.style.height = shown("full") + "px";
+      place(shown(rest), animate);
+      el.setAttribute("data-k-rest", rest);
+    }
+    function to(r, quiet) {
+      if (order.indexOf(r) < 0) return;
+      var changed = r !== rest; rest = r; api.rest = r;
+      apply(true);
+      if (changed && !quiet) el.dispatchEvent(new CustomEvent("k:sheet", { bubbles: true, detail: { rest: r } }));
+    }
+    function start(e) {
+      if (!on || (e.button && e.button > 0)) return;
+      drag = { y: e.clientY, px: shown(rest), t: Date.now(), moved: 0, lastY: e.clientY, lastT: Date.now(), v: 0 };
+      try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    function move(e) {
+      if (!drag) return;
+      var dy = e.clientY - drag.y, now = Date.now();
+      drag.moved = Math.max(drag.moved, Math.abs(dy));
+      if (now > drag.lastT) drag.v = (e.clientY - drag.lastY) / (now - drag.lastT);
+      drag.lastY = e.clientY; drag.lastT = now;
+      if (drag.moved > 4) { place(Math.max(shown("peek"), Math.min(shown("full"), drag.px - dy)), false); e.preventDefault(); }
+    }
+    function end(e) {
+      var d = drag; drag = null;
+      if (!d) return;
+      var i = order.indexOf(rest);
+      if (d.moved <= 4) { to(rest === "peek" ? "half" : rest === "half" ? "full" : "half"); return; }   // a tap on the handle steps it
+      var px = d.px - (e.clientY - d.y), best = rest, gap = Infinity;
+      if (Math.abs(d.v) > 0.5) best = order[Math.max(0, Math.min(2, i + (d.v < 0 ? 1 : -1)))];
+      else order.forEach(function (r) { var g = Math.abs(shown(r) - px); if (g < gap) { gap = g; best = r; } });
+      to(best);
+    }
+    function sync() {
+      on = mq.matches;
+      if (on) {
+        el.style.position = "fixed"; el.style.left = "0"; el.style.right = "0"; el.style.bottom = "0"; el.style.top = "auto";
+        el.style.willChange = "transform"; handle.style.touchAction = "none";
+        if (body) { body.style.overflowY = "auto"; body.style.overscrollBehavior = "contain"; }
+        apply(false);
+      } else {
+        ["position", "left", "right", "bottom", "top", "height", "transform", "transition", "willChange"].forEach(function (p) { el.style[p] = ""; });
+        handle.style.touchAction = "";
+        if (body) { body.style.maxHeight = ""; body.style.overflowY = ""; body.style.overscrollBehavior = ""; }
+        el.removeAttribute("data-k-rest");
+      }
+    }
+    handle.addEventListener("pointerdown", start);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", function () { drag = null; apply(true); });
+    window.addEventListener("resize", function () { apply(false); });
+    if (mq.addEventListener) mq.addEventListener("change", sync); else if (mq.addListener) mq.addListener(sync);
+    var api = { el: el, rest: rest, to: to, active: function () { return on; } };
+    sync();
+    return api;
+  };
+
+  /* ---------- K.theater: full-window film player ---------- */
+  var theater = null;
+  var THEATER_CSS =
+    ".k-theater{position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;align-items:center;justify-content:center;overscroll-behavior:contain}" +
+    ".k-theater[hidden]{display:none}" +
+    ".k-theater video{width:100vw;height:100vh;height:100dvh;max-width:none;object-fit:contain;background:#000;display:block}" +
+    ".k-theater__top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 32px;color:#fff;background:linear-gradient(rgba(0,0,0,.66),rgba(0,0,0,0));transition:opacity .25s;font:600 17px/1.35 var(--k-font,system-ui,'Segoe UI','Microsoft YaHei UI','PingFang SC',sans-serif)}" +
+    ".k-theater__back{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;display:grid;place-items:center;padding:0}" +
+    ".k-theater__back:focus-visible,.k-theater__next:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
+    ".k-theater__title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.8)}" +
+    ".k-theater__next{position:absolute;right:24px;bottom:96px;min-height:44px;padding:10px 18px;border:1px solid rgba(255,255,255,.7);border-radius:4px;background:rgba(0,0,0,.7);color:#fff;cursor:pointer;font:600 16px/1.3 var(--k-font,system-ui,'Segoe UI','Microsoft YaHei UI','PingFang SC',sans-serif)}" +
+    ".k-theater__next[hidden]{display:none}" +
+    ".k-theater--idle{cursor:none}.k-theater--idle .k-theater__top{opacity:0;pointer-events:none}" +
+    "@media (prefers-reduced-motion:reduce){.k-theater__top{transition:none}}";
+  K.theater = function (o) {
+    if (theater) { if (o && o.items) for (var k in o.items) theater.items[k] = o.items[k]; return theater; }
+    o = o || {};
+    var items = o.items || {}, layer, video, top, title, next, idle = null, pageY = 0, nextId = null;
+    function esc(s) { return window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/["\\]/g, "\\$&"); }
+    function item(id) {
+      if (items[id]) return items[id];
+      var b = document.querySelector('[data-k-play="' + esc(id) + '"]');
+      if (!b) return null;
+      return { src: b.getAttribute("data-src") || b.getAttribute("href"), poster: b.getAttribute("data-poster"),
+               title: b.getAttribute("data-title") || b.getAttribute("aria-label") || "", next: b.getAttribute("data-next"),
+               subtitles: b.getAttribute("data-subtitles"), lang: b.getAttribute("data-lang") };
+    }
+    function build() {
+      if (layer) return;
+      var st = document.createElement("style"); st.setAttribute("data-k-theater", ""); st.textContent = THEATER_CSS; document.head.appendChild(st);
+      layer = document.createElement("div"); layer.className = "k-theater"; layer.hidden = true;
+      layer.setAttribute("role", "dialog"); layer.setAttribute("aria-modal", "true"); layer.setAttribute("aria-label", o.label || "影片播放");
+      layer.innerHTML = '<video playsinline controls preload="metadata"></video>' +
+        '<div class="k-theater__top"><button class="k-theater__back" type="button" aria-label="' + (o.back || "返回") + '">' +
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+        '<div class="k-theater__title"></div></div><button class="k-theater__next" type="button" hidden></button>';
+      document.body.appendChild(layer);
+      video = layer.querySelector("video"); top = layer.querySelector(".k-theater__top");
+      title = layer.querySelector(".k-theater__title"); next = layer.querySelector(".k-theater__next");
+      layer.querySelector(".k-theater__back").addEventListener("click", function () { ctl.close(); });
+      next.addEventListener("click", function () { if (nextId) ctl.open(nextId); });
+      ["pointermove", "pointerdown", "keydown", "touchstart"].forEach(function (n) { layer.addEventListener(n, wake, { passive: true }); });
+      // the page behind stays where it is: the layer swallows the wheel and the finger (no overflow change, so nothing reflows)
+      ["wheel", "touchmove"].forEach(function (n) { layer.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+      video.addEventListener("pause", wake); video.addEventListener("play", wake);
+      video.addEventListener("ended", function () {
+        var it = nextId && item(nextId);
+        if (it) { next.textContent = (o.nextLabel || "下一部：") + (it.title || ""); next.hidden = false; wake(); }
+        else ctl.close();
+      });
+      ctl.el = layer; layer.setAttribute("data-k-detail", "player");   // K.detail reads ctl.el
+    }
+    function wake() {
+      if (!layer) return;
+      layer.classList.remove("k-theater--idle");
+      clearTimeout(idle);
+      idle = setTimeout(function () { if (video && !video.paused && next.hidden) layer.classList.add("k-theater--idle"); }, 3000);
+    }
+    var ctl = K.detail({
+      kind: "player", prefix: o.prefix || "watch=", restore: false,
+      show: function (id, info) {
+        var it = item(id);
+        if (!it || !it.src) return false;
+        build();
+        while (video.firstChild) video.removeChild(video.firstChild);
+        if (it.poster) video.poster = it.poster; else video.removeAttribute("poster");
+        video.src = it.src;
+        if (it.subtitles) {
+          var tr = document.createElement("track"); tr.kind = "subtitles"; tr.src = it.subtitles; tr.srclang = it.lang || "zh"; tr.default = true;
+          video.appendChild(tr);
+        }
+        title.textContent = it.title || ""; nextId = it.next || null; next.hidden = true;
+        if (layer.hidden) pageY = window.scrollY;
+        layer.hidden = false; layer.setAttribute("data-k-item-open", id);
+        wake();
+        if (!info.restored) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }   // sound only from the viewer's own tap
+        try { video.focus({ preventScroll: true }); } catch (e) {}   // Space and the arrows go to the film, not to a button
+        if (o.onOpen) o.onOpen(id, it);
+        return true;
+      },
+      hide: function (id) {
+        if (!layer) return;
+        clearTimeout(idle);
+        try { video.pause(); video.removeAttribute("src"); video.load(); } catch (e) {}
+        layer.hidden = true; layer.removeAttribute("data-k-item-open");
+        if (window.scrollY !== pageY) window.scrollTo(0, pageY);
+        if (o.onClose) o.onClose(id);
+      }
+    });
+    ctl.items = items;
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-k-play]");
+      if (!b || e.defaultPrevented) return;
+      e.preventDefault();
+      ctl.open(b.getAttribute("data-k-play"), { from: b });
+    });
+    theater = ctl;
+    setTimeout(ctl.restore, 0);
+    return ctl;
+  };
+
+  function auto() { wrapKit(); if (!theater && document.querySelector("[data-k-play]")) K.theater(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", auto); else setTimeout(auto, 0);
+})();

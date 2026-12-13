@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Starter for the film type (design skill: types.md, film.md). Copy it, replace FILMS and the media files,
+     and give the page its own theme (showcase.md). Keep the wiring marked KEEP. -->
+<meta name="page-type" content="film">
+<title>片名</title>
+<link rel="stylesheet" href="kit/v1.css">
+<script src="kit/v1.js"></script>
+<style>
+  :root, :root[data-theme="dark"] { --k-page: #0b0c0e; --k-surface: #15171a; --k-ink: #f3f1ec; --k-ink-2: #c9c6be; --k-muted: #9a978f; --k-line: #2a2c30; --k-accent: #e8b45a; --k-accent-soft: #2a2416; }
+  @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { --k-page: #0b0c0e; --k-surface: #15171a; --k-ink: #f3f1ec; --k-ink-2: #c9c6be; --k-muted: #9a978f; --k-line: #2a2c30; --k-accent: #e8b45a; --k-accent-soft: #2a2416; } }
+  body { margin: 0; background: var(--k-page); color: var(--k-ink); }
+  /* KEEP: one frame of the main film fills the window; title, one line and the play button bottom left */
+  .fm-hero { position: relative; min-height: 100svh; display: flex; align-items: flex-end; background: #000 center / cover no-repeat; }
+  .fm-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .78) 100%); }
+  .fm-hero__in { position: relative; z-index: 1; padding: 0 clamp(16px, 5vw, 72px) clamp(40px, 9vh, 96px); max-width: 720px; }
+  .fm-hero h1 { margin: 0 0 8px; font-size: var(--k-fs-4xl); line-height: 1.12; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
+  .fm-hero p { margin: 0 0 20px; font-size: var(--k-fs-lg); color: #f0eee8; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+  .fm-play { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px 0 20px; border: 0; border-radius: 4px; background: #fff; color: #111; font: 700 17px/1 var(--k-font); cursor: pointer; }
+  .fm-play:hover { background: #e6e6e6; }
+  .fm-row { padding: 28px 0 8px clamp(16px, 5vw, 72px); }
+  .fm-row h2 { margin: 0 0 12px; font-size: var(--k-fs-xl); }
+  .fm-strip { display: flex; gap: 12px; overflow-x: auto; padding: 0 clamp(16px, 5vw, 72px) 16px 0; scroll-snap-type: x proximity; }
+  .fm-tile { flex: 0 0 clamp(220px, 24vw, 340px); scroll-snap-align: start; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .fm-tile__img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--k-surface); }
+  .fm-tile:hover .fm-tile__img, .fm-tile:focus-visible .fm-tile__img { outline: 2px solid #fff; outline-offset: 2px; }
+  .fm-tile b { display: block; margin-top: 8px; font-size: var(--k-fs-md); }
+  .fm-tile span { font-size: var(--k-fs-sm); color: var(--k-ink-2); }
+</style>
+</head>
+<body class="k">
+<main>
+  <section class="fm-hero" id="hero"><div class="fm-hero__in">
+    <h1 id="h-title"></h1>
+    <p id="h-line"></p>
+    <button class="fm-play" id="h-play" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4v16l13-8z"/></svg>播放</button>
+  </div></section>
+  <div id="rows"></div>
+</main>
+<!-- KEEP: the hosted file gives the full-window player: [data-k-play] opens it, the address names the film, Esc and Back return here -->
+<script src="https://tiles.falconshire.com/kit/page.js"></script>
+<script>
+// Replace with the site's films. The first one is the hero. poster = a frame of the film, not a title card.
+var FILMS = [
+  { id: "film-1", row: "系列一", title: "第一部", line: "一句话介绍这部片子。", len: "3:20", src: "media/film-1.mp4", poster: "media/film-1.webp" },
+  { id: "film-2", row: "系列一", title: "第二部", line: "一句话。", len: "2:45", src: "media/film-2.mp4", poster: "media/film-2.webp" },
+  { id: "film-3", row: "系列二", title: "第三部", line: "一句话。", len: "4:02", src: "media/film-3.mp4", poster: "media/film-3.webp" }
+];
+function wire(el, f, i) {            // KEEP: these attributes are all the player needs
+  el.setAttribute("data-k-play", f.id); el.setAttribute("data-src", f.src); el.setAttribute("data-poster", f.poster);
+  el.setAttribute("data-title", f.title);
+  if (f.subtitles) el.setAttribute("data-subtitles", f.subtitles);
+  if (FILMS[i + 1]) el.setAttribute("data-next", FILMS[i + 1].id);
+}
+var hero = FILMS[0];
+document.getElementById("hero").style.backgroundImage = "url(" + hero.poster + ")";
+document.getElementById("h-title").textContent = hero.title;
+document.getElementById("h-line").textContent = hero.line;
+wire(document.getElementById("h-play"), hero, 0);
+var rows = {}, order = [];
+FILMS.forEach(function (f, i) {
+  if (!rows[f.row]) {
+    var sec = document.createElement("section"); sec.className = "fm-row";
+    sec.innerHTML = "<h2></h2><div class='fm-strip'></div>"; sec.firstChild.textContent = f.row;
+    rows[f.row] = sec.lastChild; document.getElementById("rows").appendChild(sec);
+  }
+  var t = document.createElement("button"); t.className = "fm-tile"; t.type = "button";
+  t.innerHTML = "<img class='fm-tile__img' loading='lazy' alt=''><b></b><span></span>";
+  t.children[0].src = f.poster; t.children[1].textContent = f.title; t.children[2].textContent = f.len;
+  wire(t, f, i);
+  rows[f.row].appendChild(t);
+});
+K.theater();
+</script>
+</body>
+</html>

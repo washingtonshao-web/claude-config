@@ -14,6 +14,8 @@ python scripts/shoot.py <page.html | URL> --look report|showcase|tool [--full] [
   - SimSun or another fallback face in the rendered `fonts`;
   - `floor.fails`, the first-screen floor for the look: a report with a headline over 28 Chinese characters or 14 English words, or with no chart, map, figure or key number on the first screen; a showcase whose first screen is not carried by a picture, scene or map (50% of the screen); a tool with no working control on the first screen.
 - Reported, to be fixed or justified in one line each: low-contrast text, phone tap targets under 44px, inputs under 16px, `floor.restraint` (stamps, counters, disclaimers, tool names), `floor.warn` (too many text sizes), three or more font families, and under the report look the `aiTells` (gradient text, tracked capitals, eyebrows, numbered labels without a reason, side stripes, emoji icons).
+- `--look` may be left out when the page carries `<meta name="page-type">` (`types.md`): the look comes from the type, or from `page-look`, and both go into the log. A page with neither gets a note asking for the type.
+- Every page with a type also runs `python scripts/page_check.py <page.html | URL> [--login] [--type T] [--open CSS]`: one JSON line with the type's measured contract, each failure with its fix. Every type: opening an item changes the address, Esc and browser Back close it without leaving the site or moving the page, a floating card or drawer closes on a click outside it, nothing plays sound before a tap. `map`: the map covers the window under the nav, nothing sits between nav and map, the panel floats over the map and is at most 400 px wide, DOM markers do not overlap, and on the phone the map fills the screen and the detail is a sheet. `film`: after the first play control is pressed the picture fills the window. Any type: an inline video narrower than the text column is reported. `fails` are hard failures; `warns` are fixed or justified in one line each. Mark the things it clicks so it finds them: `data-k-item="<id>"` on a row or marker that opens an item, `data-k-detail="card|panel|drawer|sheet"` on the surface (the hosted `page.js` sets this itself), `data-k-map` on a hand-made map, `data-k-play` on a play control.
 - A page with a map also runs `python scripts/wheel_check.py <page.html | URL> [--login] [--map CSS] [--panel CSS]`: one JSON line; `zoom`, `escape`, `panel` and `return` must all be ok (rules in `maps.md`, Interaction). A failure is a hard failure.
 - A protected live URL reports `"gated": true`: rerun with `--login`, or shoot the local build. A page with its own PIN: `--storage KEY=VALUE`.
 
@@ -29,7 +31,7 @@ An independent model judges the look in plain words: the reviewer the global rul
 Give the reviewer:
 - the contact sheet, plus the desktop and iPhone views;
 - for a showcase page, two pages from `shelf.md` of the nearest kind; for a report, the page's own chart at full size;
-- the page's purpose, reader and look in two lines. Do not give it the script output before it answers.
+- the page's type, purpose, reader and look in two lines, and the type's row from the `types.md` table. Do not give it the script output before it answers.
 
 Ask exactly this, and nothing about points:
 1. For a showcase: of these three pages, which looks weakest and why? For a report: can you state the finding and its evidence from the first screen alone?

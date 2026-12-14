@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import platform
 import subprocess
 import sys
@@ -32,18 +31,8 @@ def storage_state(label: str = "") -> dict:
     return {"cookies": [{k: v for k, v in c.items() if k != "url"} for c in cookies], "origins": []}
 
 
-AGENT_LOGIN = Path(os.environ.get("FALCON_LOGIN_STATE") or "/etc/claude-agent/falcon-login.json")
-
-
 def fetch_cookies(label: str = "") -> list[dict]:
-    """Playwright-format cookies from the host; raises RuntimeError when SSH or the host refuses.
-    On the AWS agent hosts a renewed storage state already sits at /etc/claude-agent/falcon-login.json
-    (FALCON_LOGIN_STATE overrides the path): use it, no SSH."""
-    try:
-        if AGENT_LOGIN.is_file():
-            return json.loads(AGENT_LOGIN.read_text("utf8"))["cookies"]
-    except (OSError, ValueError, KeyError):
-        pass
+    """Playwright-format cookies from the host; raises RuntimeError when SSH or the host refuses."""
     label = "".join(ch for ch in (label or platform.node() or "pc") if ch.isalnum() or ch in "-_")[:40] or "pc"
     proc = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", SSH_ALIAS,
                            f"sudo -n /usr/local/sbin/falconshire-ops login-cookies --label {label}"],

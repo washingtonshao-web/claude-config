@@ -81,6 +81,8 @@ Execution
 - Background jobs must not open visible console windows: use `Start-Process -WindowStyle Hidden` (never a bare `start` or `Start-Process`), `pythonw` or `creationflags=CREATE_NO_WINDOW` in Python, `windowsHide: true` in Node; show a console only when I need to watch or type in it (e.g. an SSH passphrase).
 - Agent work makes no sound on any PC. A browser started by a script runs muted (`--mute-audio`; WebKit ignores it, so the maintenance skill's `sound.py quiet-browsers` covers it). When opening a browser, do not play music or sound automatically.
 - Never schedule check-ins, reminders or routines unless I ask.
+- Big files kept but not delivered (downloaded footage, datasets, takes, archives, backups) go straight to the warehouse on home: `F:\warehouse\<project>` there, from other PCs its `warehouse` share or scp over SSH. Deliverables go where their skill says; repos and working folders stay on the PC's SSD.
+- A project keeps its two newest builds or runs in `.tmp` and deletes older ones as it goes.
 - A new or separate session I ask for: start it in this session's folder (another folder makes a new project), then detach it to top level at once. Its brief stands alone; it doesn't report back to this session.
 - Work only in the session's project folder and E:\Claude\repos (web sessions: the matching folder under E:\Claude); temporary files go to E:\AI\Claude\temp; the same applies to delegated agents. If the working directory is exactly E:\Claude, first create `yymmdd_hhmm_<topic>` (2-4 English words, kebab-case) and work inside it. Use E: paths, never D:\Claude for the same folders.
 - Install shared tools and model weights (Blender, ComfyUI, …) once in E:\AI\Tools\<name>, never in a project; check E:\AI\Tools\README.md first.

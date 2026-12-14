@@ -161,7 +161,8 @@ SHEET = r"""() => {
   for (let y = Math.max(hr.top, r.top) + 6; !grab && y < Math.min(hr.bottom, vh - 2, r.top + 60); y += 6)
     for (const fx of [.5, .4, .6, .3, .7, .2, .8]) {
       const x = Math.round(hr.left + hr.width * fx), t = document.elementFromPoint(x, Math.round(y));
-      if (t && el.contains(t) && !(t.closest(ctl) && t.closest(ctl) !== h && h.contains(t.closest(ctl)))) { grab = { x, y: Math.round(y) }; break; }
+      const c = t && t.closest(ctl), bar = c && (c.hasAttribute('data-k-sheet-grab') || (!/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName) && c.offsetWidth >= h.offsetWidth * 0.6));
+      if (t && el.contains(t) && !(c && c !== h && h.contains(c) && !bar)) { grab = { x, y: Math.round(y) }; break; }
     }
   // rows in view: data-k-item rows inside the sheet, at least 3/4 visible inside every clipping box up to the sheet
   const clip = e => { let top = r.top, bottom = Math.min(r.bottom, vh);

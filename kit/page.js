@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.1.0" };
+  K.page = { version: "1.1.1" };
 
   var ctrls = [], stack = [];
 
@@ -238,12 +238,28 @@
     }
     function pop() { var v = parseHash().view; if (v && v !== last) set(v); }
     var start = parseHash().view, restored = start ? set(start) : false;
-    if (box) ["pointerdown", "wheel", "keydown", "touchstart"].forEach(function (n) { box.addEventListener(n, touch, { passive: true, capture: true }); });
+    // A visitor's own move counts from inside the map, its wrapper (.k-map / [data-k-map]), the page's own
+    // controls (o.controls: elements or a selector) or anything marked [data-k-view-touch]: +/−/复位 usually sit outside the map box.
+    var wrap = box && box.parentElement && box.parentElement.closest ? box.parentElement.closest(".k-map,[data-k-map]") : null;
+    function ours(t) {
+      if (!t || !t.closest) return false;
+      if (box && box.contains(t)) return true;
+      if (wrap && wrap.contains(t)) return true;
+      if (t.closest("[data-k-view-touch],.k-map__controls")) return true;
+      var c = o.controls;
+      if (typeof c === "string") return !!t.closest(c);
+      if (c && c.length !== undefined) { for (var i = 0; i < c.length; i++) if (c[i] && c[i].contains(t)) return true; }
+      else if (c && c.contains) return c.contains(t);
+      return false;
+    }
+    function onInput(e) { if (ours(e.target)) touched = true; }
+    if (box) ["pointerdown", "wheel", "keydown", "touchstart", "click"].forEach(function (n) { document.addEventListener(n, onInput, { passive: true, capture: true }); });
     else touched = true;
     map.on("moveend", moved);
     window.addEventListener("popstate", pop);
-    return { get: get, set: set, restored: restored,
-             dispose: function () { clearTimeout(timer); if (map.off) map.off("moveend", moved); window.removeEventListener("popstate", pop); } };
+    return { get: get, set: set, restored: restored, touch: touch,
+             dispose: function () { clearTimeout(timer); if (map.off) map.off("moveend", moved); window.removeEventListener("popstate", pop);
+               ["pointerdown", "wheel", "keydown", "touchstart", "click"].forEach(function (n) { document.removeEventListener(n, onInput, { capture: true }); }); } };
   };
 
   /* ---------- K.sheet: phone bottom sheet, three rests ----------
@@ -264,22 +280,31 @@
     function q(x) { return !x ? null : typeof x === "string" ? (el.querySelector(x) || document.querySelector(x)) : x.nodeType === 1 ? x : null; }
     function offTop(node) { return node.getBoundingClientRect().top - el.getBoundingClientRect().top; }   // both carry the same transform
     function inFlow(n) { if (n.nodeType !== 1) return false; var s = getComputedStyle(n); return s.display !== "none" && s.position !== "absolute" && s.position !== "fixed"; }
-    function chrome() {             // px the sheet spends above and below its scrolling body
-      if (!body || !el.contains(body) || body === el) return { head: handle !== el ? handle.offsetHeight : 0, foot: 0 };
-      var foot = 0, n = body, s;
+    function after(node) {          // px of what follows a box inside the sheet (a footer under the list)
+      var foot = 0, n = node, s;
       for (; n && n !== el; n = n.parentElement)
         for (s = n.nextElementSibling; s; s = s.nextElementSibling) if (inFlow(s)) {
           var cs = getComputedStyle(s);
           foot += s.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
         }
-      return { head: Math.max(0, Math.round(offTop(body))), foot: Math.round(foot) };
+      return Math.round(foot);
     }
-    function rows() {               // where the list's rows start inside the body, and how tall one is
+    function chrome() {             // px the sheet spends above and below its scrolling body
+      if (!body || !el.contains(body) || body === el) return { head: handle !== el ? handle.offsetHeight : 0, foot: 0 };
+      return { head: Math.max(0, Math.round(offTop(body))), foot: after(body) };
+    }
+    function need(n) {              // px of sheet that shows its head, n list rows and whatever sits under the list
       var r = body ? [].slice.call(body.querySelectorAll(o.row || "[data-k-item]")).filter(function (e) { return e.offsetHeight > 0; }).slice(0, 4) : [];
-      if (!r.length) return { top: 0, h: 56 };
-      var top = r[0].getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
-      var hs = r.map(function (e) { return e.offsetHeight; }).sort(function (a, b) { return a - b; });
-      return { top: Math.max(0, Math.round(top)), h: Math.max(32, Math.min(140, hs[Math.floor(hs.length / 2)])) };
+      if (!r.length) { var c = chrome(); return c.head + c.foot + n * 56 + 8; }
+      var list = r[0].parentElement;   // the box that scrolls the rows: the body, or a list inside it
+      while (list && list !== body && !/(auto|scroll)/.test(getComputedStyle(list).overflowY)) list = list.parentElement;
+      list = list || body;
+      var top = r[0].getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+      var tops = r.map(function (e) { return e.getBoundingClientRect().top; }), steps = [], i;
+      for (i = 1; i < tops.length; i++) if (tops[i] - tops[i - 1] > 4) steps.push(tops[i] - tops[i - 1]);
+      steps.sort(function (x, y) { return x - y; });
+      var h1 = r[0].offsetHeight, step = steps.length ? steps[Math.floor(steps.length / 2)] : h1;   // rows may be spaced wider than they are tall
+      return Math.round(offTop(list) + after(list) + Math.max(0, top) + (n - 1) * Math.min(160, step) + Math.min(160, h1) + 8);
     }
     function peekPx(h) {
       var cap = Math.round(h * 0.4), mark = typeof o.peek === "number" ? null : q(o.peek) || el.querySelector("[data-k-sheet-peek]");
@@ -294,8 +319,7 @@
       if (r !== "half") return peekPx(h);
       var px = Math.round(h * (o.half || 0.5)), n = o.halfRows === undefined ? 3 : o.halfRows;
       if (n && body) {             // the head must not eat the working height: n rows show under it
-        var c = chrome(), w = rows();
-        px = Math.max(px, Math.min(c.head + c.foot + w.top + n * w.h + 8, Math.round(h * 0.75)));
+        px = Math.max(px, Math.min(need(n), Math.round(h * 0.75)));
       }
       return Math.min(px, full - 24);
     }
@@ -317,10 +341,14 @@
       apply(true);
       if (changed && !quiet) el.dispatchEvent(new CustomEvent("k:sheet", { bubbles: true, detail: { rest: r } }));
     }
+    function grabby(c) {            // a button that spans the bar (or says so) is the grab bar itself; fields never are
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName) || c.isContentEditable) return false;
+      return c.hasAttribute("data-k-sheet-grab") || c.offsetWidth >= handle.offsetWidth * 0.6;
+    }
     function start(e) {
       if (!on || (e.button && e.button > 0)) return;
       var c = e.target && e.target.closest && e.target.closest(CONTROL);
-      if (c && c !== handle && handle.contains(c)) return;     // a button or the search box in the head is not the grab bar
+      if (c && c !== handle && handle.contains(c) && !grabby(c)) return;   // a button or the search box in the head is not the grab bar
       drag = { y: e.clientY, px: shown(rest), t: Date.now(), moved: 0, lastY: e.clientY, lastT: Date.now(), v: 0 };
       try { handle.setPointerCapture(e.pointerId); } catch (err) {}
     }

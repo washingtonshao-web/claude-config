@@ -1,6 +1,6 @@
 ---
 name: design
-description: My visual design rules for anything I will look at - websites, maps, local HTML pages, Artifacts, slides, Word/PDF/HTML documents, charts and images. Read before building, restyling or visually reviewing any of these.
+description: Design rules before building, restyling or visually reviewing websites, maps, local HTML pages, Artifacts, slides, Word/PDF/HTML documents, charts and images.
 ---
 
 # Design

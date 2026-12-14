@@ -55,6 +55,17 @@ def click_at(page, x, y):
     page.mouse.move(x, y); page.mouse.down(); page.mouse.up()
 
 
+def touch_drag(page, x, y, dx, dy, steps=8):
+    """One finger pressed at (x, y), moved by (dx, dy), lifted: real touch events through CDP."""
+    s = page.context.new_cdp_session(page)
+    s.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for i in range(1, steps + 1):
+        s.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / steps, "y": y + dy * i / steps}]})
+        page.wait_for_timeout(16)
+    s.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    s.detach()
+
+
 def centre(page, sel):
     b = page.locator(sel).first.bounding_box()
     return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
@@ -163,6 +174,33 @@ with sync_playwright() as p:
     ok("sheet: a row opens the detail in the sheet", pg.is_visible("#detail") and pg.evaluate("document.getElementById('panel').getAttribute('data-k-detail')") == "sheet")
     pg.touchscreen.tap(360, 150); pg.wait_for_timeout(800)
     ok("sheet: a tap on the map drops it to the peek and keeps the item", pg.evaluate(rest) == "peek" and pg.evaluate("location.hash") != "", pg.evaluate(rest))
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(500)
+    seen = []
+    for _ in range(3):
+        pg.touchscreen.tap(220, pg.evaluate(top) + 14); pg.wait_for_timeout(450); seen.append(pg.evaluate(rest))
+    ok("sheet: taps on the handle cycle peek, half, full and back to peek", seen == ["half", "full", "peek"], ",".join(seen))
+    pg.touchscreen.tap(220, pg.evaluate(top) + 14); pg.wait_for_timeout(450)
+    y0 = pg.evaluate(top) + 14
+    touch_drag(pg, 220, y0, 0, 260); pg.wait_for_timeout(500)
+    ok("sheet: a drag down from half reaches the peek", pg.evaluate(rest) == "peek", pg.evaluate(rest))
+    rows = "(() => { const b = document.getElementById('body').getBoundingClientRect(); return [...document.querySelectorAll('#list [data-k-item]')].filter(e => { const r = e.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= Math.min(b.bottom, innerHeight) + 1; }).length; })()"
+    pg.touchscreen.tap(220, pg.evaluate(top) + 14); pg.wait_for_timeout(450)
+    ok("sheet: half shows at least three rows", pg.evaluate(rows) >= 3, str(pg.evaluate(rows)))
+    pg.evaluate("document.querySelector('.mp-panel__head h1').style.height = '330px'"); pg.evaluate("sheet.to('half')"); pg.wait_for_timeout(450)
+    ok("sheet: a tall head makes half grow, still three rows", pg.evaluate(rows) >= 3, str(pg.evaluate(rows)))
+    pg.evaluate("document.querySelector('.mp-panel__head h1').style.height = ''"); pg.evaluate("sheet.to('half')"); pg.wait_for_timeout(450)
+    pg.touchscreen.tap(360, 150); pg.wait_for_timeout(800)
+    ok("sheet: a tap on the map drops the list from half to the peek", pg.evaluate(rest) == "peek", pg.evaluate(rest))
+    pg.evaluate("sheet.to('full')"); pg.wait_for_timeout(400)
+    touch_drag(pg, 200, 54, 60, 0); pg.wait_for_timeout(500)
+    ok("sheet: a pan on the map drops it from full to the peek", pg.evaluate(rest) == "peek", pg.evaluate(rest))
+    pg.evaluate("sheet.to('half')"); pg.evaluate("map.jumpTo({ center: [104.07, 30.57], zoom: 7, padding: { top: 0, left: 0, right: 0, bottom: 400 } })"); pg.wait_for_timeout(900)
+    pin = pg.evaluate("(() => { const e = [...document.querySelectorAll('#map [data-k-item]')].find(m => { const r = m.getBoundingClientRect(); return r.top > 56 && r.bottom < document.getElementById('panel').getBoundingClientRect().top - 4 && r.left > 0 && r.right < innerWidth; }); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    if pin:
+        pg.touchscreen.tap(*pin); pg.wait_for_timeout(800)
+        ok("sheet: a tap on a marker opens the item at the same height", pg.evaluate(rest) == "half" and pg.evaluate("location.hash") != "", pg.evaluate(rest))
+    else:
+        print("SKIP sheet: no marker above the half sheet to tap")
     c.close()
 
     # ---- 5. film starter ----

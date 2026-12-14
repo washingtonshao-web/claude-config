@@ -10,7 +10,9 @@ The type comes from the page's own <meta name="page-type"> (or --type). What is 
               floating card or drawer closes on a click outside it; inline videos are not thumbnail-sized
   map         the map covers the window under the nav bar, nothing sits between nav and map, the panel floats over
               the map (never beside it) and is at most 400 px wide, DOM markers do not sit on each other; on the
-              phone the map fills the screen and the detail is a bottom sheet
+              phone the map fills the screen and the detail is a bottom sheet; at 390×844 with a finger the sheet's grab
+              bar steps peek → half → full → peek, a drag down reaches the peek, half shows at least three list rows, and
+              a tap or a pan on the map drops it to the peek
   film        after the first play control is pressed the picture fills the window; Esc and Back return to the page
 
 One JSON object on stdout: fails (hard, each with its fix), warns (fix or justify in a line), notes. Exit code 1 when
@@ -29,7 +31,8 @@ from pathlib import Path
 TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "free"]
 LOOK = {"report": "report", "tool": "tool", "slides": "report"}   # every other type: showcase
 VIEWS = {"desktop": dict(viewport={"width": 1440, "height": 900}),
-         "phone": dict(viewport={"width": 440, "height": 760}, device_scale_factor=2, is_mobile=True, has_touch=True)}
+         "phone": dict(viewport={"width": 440, "height": 760}, device_scale_factor=2, is_mobile=True, has_touch=True),
+         "sheet": dict(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True)}
 
 META = r"""() => { const g = n => (document.querySelector('meta[name="' + n + '"]') || {}).content || null;
   return { type: g('page-type'), look: g('page-look'), why: g('page-type-why') }; }"""
@@ -144,6 +147,62 @@ PLAYER = r"""(sel) => {
   const r = c[0].getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2, tag: c[0].tagName.toLowerCase() };
 }"""
+
+
+SHEET = r"""() => {
+  const el = document.querySelector('[data-k-rest]');
+  if (!el) return null;
+  const r = el.getBoundingClientRect(), vh = innerHeight, vw = innerWidth;
+  const ctl = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=tab],[contenteditable]';
+  // a point on the grab bar that is not a button or a field inside it
+  const h = el.querySelector('[data-k-sheet-handle]') || el;
+  const hr = h.getBoundingClientRect();
+  let grab = null;
+  for (let y = Math.max(hr.top, r.top) + 6; !grab && y < Math.min(hr.bottom, vh - 2, r.top + 60); y += 6)
+    for (const fx of [.5, .4, .6, .3, .7, .2, .8]) {
+      const x = Math.round(hr.left + hr.width * fx), t = document.elementFromPoint(x, Math.round(y));
+      if (t && el.contains(t) && !(t.closest(ctl) && t.closest(ctl) !== h && h.contains(t.closest(ctl)))) { grab = { x, y: Math.round(y) }; break; }
+    }
+  // rows in view: data-k-item rows inside the sheet, at least 3/4 visible inside every clipping box up to the sheet
+  const clip = e => { let top = r.top, bottom = Math.min(r.bottom, vh);
+    for (let p = e.parentElement; p && p !== el.parentElement; p = p.parentElement) {
+      const s = getComputedStyle(p); if (/(auto|scroll|hidden|clip)/.test(s.overflowY)) { const q = p.getBoundingClientRect(); top = Math.max(top, q.top); bottom = Math.min(bottom, q.bottom); } }
+    return [top, bottom]; };
+  const rows = [...el.querySelectorAll('[data-k-item]')].filter(e => e.offsetHeight > 0 && getComputedStyle(e).visibility !== 'hidden');
+  let shown = 0, firstTop = null;
+  for (const e of rows) { const q = e.getBoundingClientRect(), [t, b] = clip(e), vis = Math.min(q.bottom, b) - Math.max(q.top, t);
+    if (firstTop === null) firstTop = q.top;
+    if (vis >= q.height * 0.75) shown++; }
+  return { rest: el.getAttribute('data-k-rest'), top: Math.round(r.top), seen: Math.round(vh - Math.max(0, r.top)), vh, vw, grab,
+           rows: rows.length, shown, head: firstTop === null ? null : Math.round(firstTop - r.top), open: !!document.querySelector('[data-k-item-open]') };
+}"""
+
+MAP_SPOT = r"""(sheetTop) => {
+  const m = document.querySelector('[data-page-check=map]'), el = document.querySelector('[data-k-rest]');
+  if (!m) return [];
+  const r = m.getBoundingClientRect(), lo = Math.max(r.top, 0) + 8, hi = Math.min(r.bottom, sheetTop) - 8;
+  const out = [], skip = '[data-k-item],[data-k-open],[data-k-play],a,button,input,select,textarea,label,[role=button],.maplibregl-marker,.leaflet-marker-icon,.leaflet-interactive,.maplibregl-ctrl,.leaflet-control,header,nav';
+  for (let y = lo + (hi - lo) * 0.45; y >= lo && hi > lo; y -= 14)
+    for (const fx of [.5, .3, .7, .15, .85]) {
+      const x = Math.round(r.left + r.width * fx), t = document.elementFromPoint(x, Math.round(y));
+      if (!t || (el && el.contains(t)) || !m.contains(t) && t !== m) continue;
+      if (t.closest(skip)) continue;
+      out.push({ x, y: Math.round(y), room: Math.round(hi - lo) });
+      if (out.length >= 8) return out;
+    }
+  return out;
+}"""
+
+
+def touch_drag(page, x, y, dx, dy, steps=8):
+    """One finger pressed at (x, y), moved by (dx, dy) and lifted: real touch events through CDP."""
+    s = page.context.new_cdp_session(page)
+    s.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for i in range(1, steps + 1):
+        s.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / steps, "y": y + dy * i / steps}]})
+        page.wait_for_timeout(16)
+    s.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    s.detach()
 
 
 class Report:
@@ -321,6 +380,117 @@ def check_map(page, view, a, rep: Report, out: dict):
         rep.fail("markers", f"{mk['overlapping']} pairs of markers sit on top of each other at the opening view", "cluster near markers (Leaflet.markercluster, or a MapLibre source with cluster: true); a cluster click zooms to its bounds")
 
 
+def check_sheet(page, a, rep: Report, out: dict):
+    """The phone sheet at 390×844 with a finger: the grab bar reaches all three rests, a drag goes down to the peek,
+    half shows at least three rows, a tap or a pan on the map drops it to the peek (types.md, maps.md)."""
+    if not page.evaluate(FIND_MAP, a.map):
+        return
+    s = page.evaluate(SHEET)
+    if not s:
+        rep.note("sheet (390×844): no K.sheet on the page (no data-k-rest), so its rests were not measured")
+        return
+    if s["open"]:
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(500)
+
+    def state():
+        st = page.evaluate(SHEET)
+        if not st:
+            raise RuntimeError(f"the sheet left the page (no data-k-rest) at {page.url[:120]}")
+        return st
+
+    def grab_tap():
+        st = state()
+        if not st["grab"]:
+            return None
+        page.touchscreen.tap(st["grab"]["x"], st["grab"]["y"])
+        page.wait_for_timeout(550)
+        return state()["rest"]
+
+    def go(rest):
+        for _ in range(4):
+            if state()["rest"] == rest:
+                return True
+            if grab_tap() is None:
+                return False
+        return state()["rest"] == rest
+
+    res = out.setdefault("sheet", {})
+    if not state()["grab"]:
+        rep.fail("sheet-grab", "sheet (390×844): no free spot on the grab bar to tap", "a grab bar at the top of the sheet, outside any button or field (K.sheet handle)")
+        return
+    # 1. the grab bar steps through all three rests and comes back to the peek
+    go("peek")
+    seen = [state()["rest"]] + [grab_tap() for _ in range(3)]
+    res["taps"] = seen
+    if not {"peek", "half", "full"} <= set(seen) or seen[-1] != seen[0]:
+        rep.fail("sheet-steps", f"sheet (390×844): taps on the grab bar went {' → '.join(str(x) for x in seen)}; " + ("it never reaches the peek" if "peek" not in seen else "it does not pass every rest and come back"),
+                 "a tap on the grab bar steps peek → half → full → peek (hosted page.js 1.1)")
+    # 2. a drag down from half settles on the peek
+    if go("half"):
+        st = state()
+        touch_drag(page, st["grab"]["x"], st["grab"]["y"], 0, round(st["vh"] * 0.3))
+        page.wait_for_timeout(600)
+        res["drag_down_from_half"] = state()["rest"]
+        if res["drag_down_from_half"] != "peek":
+            rep.fail("sheet-drag", f"sheet (390×844): a drag down from half ended at {res['drag_down_from_half']}", "a drag on the grab bar settles on the nearest rest, the peek included (K.sheet)")
+    # 3. half shows the list, not just the head
+    if go("half"):
+        page.wait_for_timeout(300)
+        st = state()
+        res["half"] = {"px": st["seen"], "share": round(st["seen"] / st["vh"], 2), "rows_shown": st["shown"], "head_px": st["head"]}
+        if st["rows"] and st["shown"] < 3:
+            rep.fail("sheet-half-rows", f"sheet (390×844): at half ({st['seen']} px) only {st['shown']} list row{'s' if st['shown'] != 1 else ''} show; the head above the first row takes {st['head']} px",
+                     "half is the working height: at least three rows under the pinned head. Pin only grip, title and search; let chips, filters and notes scroll with the list (hosted page.js 1.1 grows half to fit three rows)")
+        elif not st["rows"]:
+            rep.note("sheet (390×844): no data-k-item rows in the sheet, so rows at half were not counted")
+        if st["rows"] and st["head"] and st["seen"] > st["vh"] * 0.6:
+            rep.warn("sheet-head", f"sheet (390×844): half covers {round(100 * st['seen'] / st['vh'])}% of the screen, because the head above the first row takes {st['head']} px",
+                     "shrink the pinned head on phones so half stays near 50% and the map keeps the top half")
+    # 4-6. a tap on empty map at half, a pan at half, a tap at full: each drops it to the peek.
+    #      A spot whose tap opens something (a region drawn on a canvas) is closed again and the next spot tried.
+    def where(u):   # the page and the open item, not the map view (#item@zoom/lat/lng)
+        base, _, h = u.partition("#")
+        return base, h.split("@")[0]
+
+    def on_map(rest, act, key, fid, what):
+        tried = 0
+        for _ in range(4):
+            if not go(rest):
+                return
+            st = state()
+            pts = page.evaluate(MAP_SPOT, st["top"])[tried:]
+            if not pts:
+                if rest == "half":
+                    rep.note(f"sheet (390×844): no empty map above the {rest} sheet for the {what} test")
+                return
+            pt, href = pts[0], page.url
+            act(pt, st)
+            page.wait_for_timeout(900)
+            st2 = state()
+            if st2["open"] or where(page.url) != where(href):
+                tried += 1
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(500)
+                if where(page.url) != where(href) and not state()["open"]:
+                    try:
+                        page.go_back(wait_until="commit", timeout=4000)
+                    except Exception:
+                        pass
+                    page.wait_for_timeout(600)
+                continue
+            res[key] = st2["rest"]
+            if st2["rest"] != "peek":
+                rep.fail(fid, f"sheet (390×844): a {what} on the map left the {rest} sheet at {st2['rest']}",
+                         "a tap or a pan on the map drops the sheet to the peek (maps.md; hosted page.js 1.1 does it)")
+            return
+        rep.note(f"sheet (390×844): every map spot tried for the {what} test opened something; not measured")
+
+    on_map("half", lambda pt, st: page.touchscreen.tap(pt["x"], pt["y"]), "map_tap_from_half", "sheet-map-tap", "tap")
+    on_map("half", lambda pt, st: touch_drag(page, pt["x"], pt["y"], -70 if pt["x"] > st["vw"] / 2 else 70, 0), "map_pan_from_half", "sheet-map-pan", "pan")
+    on_map("full", lambda pt, st: page.touchscreen.tap(pt["x"], pt["y"]), "map_tap_from_full", "sheet-map-tap", "tap")
+
+
 def check_film(page, view, a, rep: Report, out: dict):
     pl = page.evaluate(PLAYER, a.open)
     if not pl:
@@ -387,7 +557,7 @@ def run(a) -> dict:
                 state = storage_state("page_check")
             except Exception as e:
                 rep.note(f"--login: no fresh login ({str(e)[:100]})")
-        for view in [v.strip() for v in a.views.split(",") if v.strip()]:
+        def open_page(view, errors):
             ctx = browser.new_context(**VIEWS[view], **({"storage_state": state} if state else {}))
             if a.storage:
                 pairs = dict(kv.split("=", 1) for kv in a.storage)
@@ -396,7 +566,6 @@ def run(a) -> dict:
                 body = Path(a.page_js).read_text(encoding="utf-8")
                 ctx.route("**/kit/page.js", lambda route: route.fulfill(body=body, content_type="application/javascript"))
             page = ctx.new_page()
-            errors = []
             page.on("pageerror", lambda e: errors.append(str(e)[:160]))
             try:
                 page.goto(url, wait_until="networkidle", timeout=45000)
@@ -408,11 +577,19 @@ def run(a) -> dict:
                 out["gated"] = True
                 rep.fail("gated", "the page is behind the Falconshire login", "rerun with --login, or check the local build")
                 ctx.close()
-                break
+                return None, None
             page.wait_for_timeout(a.wait)
             for sel in a.click:
                 page.click(sel, timeout=5000)
                 page.wait_for_timeout(500)
+            return ctx, page
+
+        kind = a.type
+        for view in [v.strip() for v in a.views.split(",") if v.strip()]:
+            errors = []
+            ctx, page = open_page(view, errors)
+            if not page:
+                break
             meta = page.evaluate(META)
             kind = a.type or (meta["type"] or "").strip().lower() or None
             if view == a.views.split(",")[0].strip():
@@ -446,6 +623,21 @@ def run(a) -> dict:
                 Path(a.shots).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(Path(a.shots) / f"page-check-{view}.png"))
             ctx.close()
+        if kind == "map" and "phone" in a.views and not out.get("gated"):   # the sheet, with a finger, at the reviewer's phone size
+            errors = []
+            ctx, page = open_page("sheet", errors)
+            if page:
+                try:
+                    check_sheet(page, a, rep, out)
+                except Exception as e:
+                    import traceback
+                    at = traceback.extract_tb(e.__traceback__)[-1].lineno
+                    rep.note(f"sheet: check stopped at page_check.py:{at}: {str(e).splitlines()[0][:160]}")
+                if errors:
+                    rep.note("sheet: page errors: " + "; ".join(errors[:3]))
+                if a.shots:
+                    page.screenshot(path=str(Path(a.shots) / "page-check-sheet.png"))
+                ctx.close()
         browser.close()
     if srv:
         srv.shutdown()

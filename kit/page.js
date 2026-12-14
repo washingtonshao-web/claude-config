@@ -4,7 +4,7 @@
    K.detail   one contract for anything that opens an item: the address names it, Esc and browser Back close it,
               a click outside closes a card or drawer, drops a phone sheet, and leaves a list panel or a player alone
    K.view     a Leaflet or MapLibre map's view in the address (#item@zoom/lat/lng)
-   K.sheet    phone bottom sheet with three rests (peek, half, full)
+   K.sheet    phone bottom sheet with three rests (peek, half, full); a tap or pan on the map drops it to the peek
    K.theater  full-window film player
    With the kit's v1.js on the page, a k-drawer also closes on a click outside it.
    Everything is opt-in except the drawer upgrade and [data-k-play]; a page without these calls is left alone. */
@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.0.1" };
+  K.page = { version: "1.1.0" };
 
   var ctrls = [], stack = [];
 
@@ -246,7 +246,11 @@
              dispose: function () { clearTimeout(timer); if (map.off) map.off("moveend", moved); window.removeEventListener("popstate", pop); } };
   };
 
-  /* ---------- K.sheet: phone bottom sheet, three rests ---------- */
+  /* ---------- K.sheet: phone bottom sheet, three rests ----------
+     A tap on the handle steps peek → half → full → peek; a drag settles on the nearest rest (a flick goes one rest on).
+     A tap or a pan on the map drops it to the peek. Half always shows the pinned head plus at least `halfRows` rows. */
+  var MAPSEL = "[data-k-map],.maplibregl-map,.mapboxgl-map,.leaflet-container";
+  var CONTROL = "a[href],button,input,select,textarea,label,summary,[contenteditable=''],[contenteditable=true],[role=button],[role=tab],[role=link]";
   K.sheet = function (el, o) {
     el = typeof el === "string" ? document.querySelector(el) : el;
     o = o || {};
@@ -254,17 +258,51 @@
     var mq = window.matchMedia(o.media || "(max-width: 719px)");
     var handle = (o.handle && el.querySelector(o.handle)) || el.querySelector("[data-k-sheet-handle]") || el.firstElementChild || el;
     var body = (o.body && el.querySelector(o.body)) || el.querySelector("[data-k-sheet-body]");
-    var order = ["peek", "half", "full"], rest = o.start || "peek", drag = null, on = false;
+    var order = ["peek", "half", "full"], rest = o.start || "peek", drag = null, on = false, moves = 0;
     var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     function vh() { return window.innerHeight; }
+    function q(x) { return !x ? null : typeof x === "string" ? (el.querySelector(x) || document.querySelector(x)) : x.nodeType === 1 ? x : null; }
+    function offTop(node) { return node.getBoundingClientRect().top - el.getBoundingClientRect().top; }   // both carry the same transform
+    function inFlow(n) { if (n.nodeType !== 1) return false; var s = getComputedStyle(n); return s.display !== "none" && s.position !== "absolute" && s.position !== "fixed"; }
+    function chrome() {             // px the sheet spends above and below its scrolling body
+      if (!body || !el.contains(body) || body === el) return { head: handle !== el ? handle.offsetHeight : 0, foot: 0 };
+      var foot = 0, n = body, s;
+      for (; n && n !== el; n = n.parentElement)
+        for (s = n.nextElementSibling; s; s = s.nextElementSibling) if (inFlow(s)) {
+          var cs = getComputedStyle(s);
+          foot += s.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        }
+      return { head: Math.max(0, Math.round(offTop(body))), foot: Math.round(foot) };
+    }
+    function rows() {               // where the list's rows start inside the body, and how tall one is
+      var r = body ? [].slice.call(body.querySelectorAll(o.row || "[data-k-item]")).filter(function (e) { return e.offsetHeight > 0; }).slice(0, 4) : [];
+      if (!r.length) return { top: 0, h: 56 };
+      var top = r[0].getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+      var hs = r.map(function (e) { return e.offsetHeight; }).sort(function (a, b) { return a - b; });
+      return { top: Math.max(0, Math.round(top)), h: Math.max(32, Math.min(140, hs[Math.floor(hs.length / 2)])) };
+    }
+    function peekPx(h) {
+      var cap = Math.round(h * 0.4), mark = typeof o.peek === "number" ? null : q(o.peek) || el.querySelector("[data-k-sheet-peek]");
+      if (mark && mark.offsetHeight) return Math.min(cap, Math.round(offTop(mark) + mark.offsetHeight));
+      if (typeof o.peek === "number") return Math.min(o.peek, Math.round(h * 0.3));
+      if (handle !== el && handle.offsetHeight >= 56) return Math.min(cap, Math.round(offTop(handle) + handle.offsetHeight));   // the whole head shows
+      return Math.min(112, Math.round(h * 0.3));
+    }
     function shown(r) {             // px of the sheet in view at a rest
-      var h = vh();
-      return r === "full" ? Math.round(h * (o.full || 0.92)) : r === "half" ? Math.round(h * (o.half || 0.5)) : Math.min(o.peek || 112, Math.round(h * 0.3));
+      var h = vh(), full = Math.round(h * (o.full || 0.92));
+      if (r === "full") return full;
+      if (r !== "half") return peekPx(h);
+      var px = Math.round(h * (o.half || 0.5)), n = o.halfRows === undefined ? 3 : o.halfRows;
+      if (n && body) {             // the head must not eat the working height: n rows show under it
+        var c = chrome(), w = rows();
+        px = Math.max(px, Math.min(c.head + c.foot + w.top + n * w.h + 8, Math.round(h * 0.75)));
+      }
+      return Math.min(px, full - 24);
     }
     function place(px, animate) {
       el.style.transition = animate && !calm ? "transform .26s cubic-bezier(.2,.8,.2,1)" : "none";
       el.style.transform = "translateY(" + Math.round(shown("full") - px) + "px)";
-      if (body) body.style.maxHeight = Math.max(0, Math.round(px - (handle !== el ? handle.offsetHeight : 0))) + "px";
+      if (body) { var c = chrome(); body.style.maxHeight = Math.max(0, Math.round(px - c.head - c.foot)) + "px"; }   // the last row can be scrolled into view
     }
     function apply(animate) {
       if (!on) return;
@@ -274,12 +312,15 @@
     }
     function to(r, quiet) {
       if (order.indexOf(r) < 0) return;
+      moves++;
       var changed = r !== rest; rest = r; api.rest = r;
       apply(true);
       if (changed && !quiet) el.dispatchEvent(new CustomEvent("k:sheet", { bubbles: true, detail: { rest: r } }));
     }
     function start(e) {
       if (!on || (e.button && e.button > 0)) return;
+      var c = e.target && e.target.closest && e.target.closest(CONTROL);
+      if (c && c !== handle && handle.contains(c)) return;     // a button or the search box in the head is not the grab bar
       drag = { y: e.clientY, px: shown(rest), t: Date.now(), moved: 0, lastY: e.clientY, lastT: Date.now(), v: 0 };
       try { handle.setPointerCapture(e.pointerId); } catch (err) {}
     }
@@ -295,7 +336,7 @@
       var d = drag; drag = null;
       if (!d) return;
       var i = order.indexOf(rest);
-      if (d.moved <= 4) { to(rest === "peek" ? "half" : rest === "half" ? "full" : "half"); return; }   // a tap on the handle steps it
+      if (d.moved <= 4) { to(order[(i + 1) % 3]); return; }   // a tap on the handle steps it: peek → half → full → peek
       var px = d.px - (e.clientY - d.y), best = rest, gap = Infinity;
       if (Math.abs(d.v) > 0.5) best = order[Math.max(0, Math.min(2, i + (d.v < 0 ? 1 : -1)))];
       else order.forEach(function (r) { var g = Math.abs(shown(r) - px); if (g < gap) { gap = g; best = r; } });
@@ -303,9 +344,17 @@
     }
     function sync() {
       on = mq.matches;
+      if (on && !body) {           // no body named: the scrolling box that holds the most rows in view is the list
+        var best = 0;
+        [].forEach.call(el.querySelectorAll("*"), function (n) {
+          if (!/(auto|scroll)/.test(getComputedStyle(n).overflowY)) return;
+          var k = [].filter.call(n.querySelectorAll(o.row || "[data-k-item]"), function (r) { return r.offsetHeight > 0; }).length;
+          if (k > best) { best = k; body = n; }
+        });
+      }
       if (on) {
         el.style.position = "fixed"; el.style.left = "0"; el.style.right = "0"; el.style.bottom = "0"; el.style.top = "auto";
-        el.style.willChange = "transform"; handle.style.touchAction = "none";
+        el.style.willChange = "transform"; handle.style.touchAction = "none"; handle.setAttribute("data-k-sheet-handle", "");
         if (body) { body.style.overflowY = "auto"; body.style.overscrollBehavior = "contain"; }
         apply(false);
       } else {
@@ -321,7 +370,43 @@
     handle.addEventListener("pointercancel", function () { drag = null; apply(true); });
     window.addEventListener("resize", function () { apply(false); });
     if (mq.addEventListener) mq.addEventListener("change", sync); else if (mq.addListener) mq.addListener(sync);
-    var api = { el: el, rest: rest, to: to, active: function () { return on; } };
+
+    /* a tap or a pan on the map drops the sheet to the peek (maps.md); a tap that opens or switches an item leaves it */
+    var g = null;
+    function onMap(t) {
+      if (!t || !t.closest || el.contains(t)) return false;
+      var m = q(o.map);
+      if (m) return m.contains(t);
+      if (t.closest(MAPSEL)) return true;
+      if (document.querySelector(MAPSEL)) return false;
+      return !t.closest("header,nav,[role=banner],[role=navigation],input,select,textarea,[contenteditable]");   // a hand-drawn map: anything but the bar and fields
+    }
+    function gens() { var s = 0; ctrls.forEach(function (c) { s += c._gen; }); return s; }
+    function drop() { if (on && rest !== "peek") to("peek"); }
+    if (o.outside !== false) {
+      document.addEventListener("pointerdown", function (e) {
+        if (!on || rest === "peek" || (e.button && e.button > 0) || !e.isPrimary || !onMap(e.target)) { g = null; return; }
+        g = { x: e.clientX, y: e.clientY, id: e.pointerId, moves: moves, gens: gens(), href: location.href, panned: false, lim: e.pointerType === "mouse" ? 3 : 10 };
+      }, true);
+      document.addEventListener("pointermove", function (e) {
+        if (!g || g.panned || e.pointerId !== g.id) return;
+        if (Math.abs(e.clientX - g.x) > g.lim || Math.abs(e.clientY - g.y) > g.lim) { g.panned = true; drop(); }
+      }, true);
+      document.addEventListener("pointercancel", function (e) { if (g && e.pointerId === g.id) g = null; }, true);   // the page took the finger to scroll
+      document.addEventListener("pointerup", function (e) {
+        var d = g; g = null;
+        if (!d || d.panned || e.pointerId !== d.id) return;
+        if (Math.abs(e.clientX - d.x) > d.lim || Math.abs(e.clientY - d.y) > d.lim) { drop(); return; }
+        afterClick(function () {   // after the page's own click: a mark that opened or switched an item keeps the height
+          if (moves !== d.moves || gens() !== d.gens || location.href.split("#")[0] !== d.href.split("#")[0]) return;
+          var a = parseHash().item, b = (VIEW.exec(d.href.split("#")[1] || "") || [])[1] || "";
+          try { b = decodeURIComponent(b); } catch (err) {}
+          if (a !== b) return;
+          drop();
+        });
+      }, true);
+    }
+    var api = { el: el, rest: rest, to: to, active: function () { return on; }, px: function (r) { return on ? shown(r || rest) : 0; } };
     sync();
     return api;
   };

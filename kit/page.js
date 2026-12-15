@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.1.3" };
+  K.page = { version: "1.1.4" };
 
   var ctrls = [], stack = [];
 
@@ -550,7 +550,7 @@
         // focus back on the film's own play control when nothing else took it (opened by a link, Forward, or a restored address)
         setTimeout(function () {
           var a = document.activeElement;
-          if (a && a !== document.body && a !== document.documentElement) return;
+          if (a && a !== document.body && a !== document.documentElement && !layer.contains(a)) return;   // focus left inside the hidden player counts as lost
           var bs = document.querySelectorAll('[data-k-play="' + esc(id) + '"]'), i;
           for (i = 0; i < bs.length; i++) if (bs[i].getClientRects().length) { try { bs[i].focus({ preventScroll: true }); } catch (e) {} break; }
         }, 0);

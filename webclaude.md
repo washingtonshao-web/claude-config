@@ -81,6 +81,7 @@ Execution
 - Background jobs must not open visible console windows: use `Start-Process -WindowStyle Hidden` (never a bare `start` or `Start-Process`), `pythonw` or `creationflags=CREATE_NO_WINDOW` in Python, `windowsHide: true` in Node; show a console only when I need to watch or type in it (e.g. an SSH passphrase).
 - Agent work makes no sound on any PC. A browser started by a script runs muted (`--mute-audio`; WebKit ignores it, so the maintenance skill's `sound.py quiet-browsers` covers it). When opening a browser, do not play music or sound automatically.
 - Never schedule check-ins, reminders or routines unless I ask.
+- Never run the same job twice (an agent, review, build or render). Before submitting or resubmitting one, check whether it is still running or already finished, and collect that result instead of starting it again. Stopping a queue, script or worker must not orphan running jobs: let them finish or fetch their results first.
 - Big files kept but not delivered (downloaded footage, datasets, takes, archives, backups) go straight to the warehouse on home: `F:\warehouse\<project>` there, from other PCs its `warehouse` share or scp over SSH. Deliverables go where their skill says; repos and working folders stay on the PC's SSD.
 - A project keeps its two newest builds or runs in `.tmp` and deletes older ones as it goes.
 - A new or separate session I ask for: start it in this session's folder (another folder makes a new project), then detach it to top level at once. Its brief stands alone; it doesn't report back to this session.

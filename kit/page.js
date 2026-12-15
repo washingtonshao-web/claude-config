@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.1.2" };
+  K.page = { version: "1.1.3" };
 
   var ctrls = [], stack = [];
 
@@ -279,7 +279,7 @@
     var mq = window.matchMedia(o.media || "(max-width: 719px)");
     var handle = (o.handle && el.querySelector(o.handle)) || el.querySelector("[data-k-sheet-handle]") || el.firstElementChild || el;
     var body = (o.body && el.querySelector(o.body)) || el.querySelector("[data-k-sheet-body]");
-    var order = ["peek", "half", "full"], rest = o.start || "peek", drag = null, on = false, moves = 0;
+    var order = ["peek", "half", "full"], rest = o.start || "peek", drag = null, on = false, moves = 0, stepped = 0;
     var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     function vh() { return window.innerHeight; }
     function q(x) { return !x ? null : typeof x === "string" ? (el.querySelector(x) || document.querySelector(x)) : x.nodeType === 1 ? x : null; }
@@ -369,7 +369,7 @@
       var d = drag; drag = null;
       if (!d) return;
       var i = order.indexOf(rest);
-      if (d.moved <= 4) { to(order[(i + 1) % 3]); return; }   // a tap on the handle steps it: peek → half → full → peek
+      if (d.moved <= 4) { stepped = Date.now(); to(order[(i + 1) % 3]); return; }   // a tap on the handle steps it: peek → half → full → peek
       var px = d.px - (e.clientY - d.y), best = rest, gap = Infinity;
       if (Math.abs(d.v) > 0.5) best = order[Math.max(0, Math.min(2, i + (d.v < 0 ? 1 : -1)))];
       else order.forEach(function (r) { var g = Math.abs(shown(r) - px); if (g < gap) { gap = g; best = r; } });
@@ -401,6 +401,9 @@
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", function () { drag = null; apply(true); });
+    // A click listener makes the bar itself the tap target: WebKit (iOS Safari) otherwise moves a tap near the sheet's
+    // top edge onto the map above it. The click that follows a step stops here, so nothing under or around acts on it.
+    handle.addEventListener("click", function (e) { if (on && Date.now() - stepped < 600) { stepped = 0; e.stopPropagation(); } });
     window.addEventListener("resize", function () { apply(false); });
     if (mq.addEventListener) mq.addEventListener("change", sync); else if (mq.addListener) mq.addListener(sync);
 

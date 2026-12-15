@@ -50,11 +50,16 @@ Git
 Sites
 - Slug = repo name, no claude-/codex- prefix; any of the three agents may publish any site.
 - Commit before publishing. One-off pages live in <slug>/ of repo `pages`; after a Publisher-connector publish run `python E:\Claude\sites\pages_commit.py <slug> <file> --owner <claude|codex>` (Antigravity publishes as owner claude and adds `--agent antigravity`).
-Before writing or changing a skill, using an on-demand skill I name, or making media (music, video clips, Three.js assets, narration or voice-over), read ai-config `skills/shared/house-rules/references/skills-and-media.md` first (clone in `~/.ai-config/repo-path.txt`, or `house-rules/references/skills-and-media.md` under installed skills).
-- Paid video APIs (HeyGen video, Gemini, Vertex) only when I ask.
-- Three.js images use `mp.image`, never the pack's paid Gemini API key.
-- Three.js ElevenLabs is for sound effects only.
-- Tripo Studio credits approved via `tripo`, no extra key or asking. Skip paid `TRIPO_API_KEY`.
+Skills for all three agents
+- Write a skill once in ai-config `skills/shared/<name>/`, with agent-specific steps in `references/claude.md`, `references/codex.md` or `references/antigravity.md`. A single-agent skill goes in `skills/claude/`, `skills/codex/` or `skills/antigravity/` and in `not_shared_skills` (sync/config.json).
+- Write skills and similar rule files as concise, general guidance: principles, reasons and adjustable defaults, not one project's names, codes or examples. Fix a one-off mistake in its project (qc ledger or STATE.md); promote it to a skill only when it recurs elsewhere or I call it general, and then as a default with its reason, never a hard ban that shuts out better options.
+- Phones: when creating or substantially changing a skill, decide whether I'd use it from the ChatGPT or Gemini phone apps (text-only work such as writing, replies and visual rules, not work that needs a PC or server). If so, add it to `phone_skills` in sync/config.json (a shorter `PHONE-SKILL.md` when the full skill depends on PC tools); the sync uploads changed ones. Ask me only when unsure.
+- Rarely used skills: ai-config `skills/on-demand/<name>/SKILL.md`; read it when I name one.
+- Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.
+- HyperFrames music: make it with the google-gen skill (Flow Music) before HeyGen or stock music.
+- Generated video clips (HyperFrames media-use, three.js packs, any skill): Flow first, then the GPU pool, through media-pipeline `mp.flow_batch`; frame rate, clip length, takes and holds follow the media-standard skill. Paid video APIs (HeyGen video, Gemini, Vertex) only when I ask.
+- Three.js game skills (a vendor pack, so the override is here): images follow the animation-making skill's painting route (media-pipeline `mp.image`; the image-gen skill has the route order), not the paid Gemini API key the pack names; voices follow the narration rule below, and its ElevenLabs route is for sound effects only; run its scripts with `python` (`python3` is the Store placeholder on some PCs). 3D models go through the on-demand `tripo` skill on the owner's Tripo Studio credits (approved; no extra key or asking), not the pack's paid `TRIPO_API_KEY` route.
+- English narration or voice-over (films, HyperFrames, sites, slides, games): the gemini-voice skill (Gemini 3.8 Flash TTS through media-pipeline `mp.tts_gemini`; each project picks its own voices in voice_cast.json). Chinese voice work goes to Fish Audio Drama 3 on the GPU pool (media-pipeline `mp.tts_drama3`), Doubao when no card comes within 60 minutes; English from 1 hour of audio also goes to Drama 3 (media-pipeline `skill/animation-making/references/drama3.md`).
 End each implementation task with a short checklist of every item I asked for in that task, marked ✅ done / ❌ not done / ⚠️ changed.
 
 Inspect the finished appearance

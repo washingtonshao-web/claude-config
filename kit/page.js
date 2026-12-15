@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.1.1" };
+  K.page = { version: "1.1.2" };
 
   var ctrls = [], stack = [];
 
@@ -136,7 +136,12 @@
     };
     c.restore = function () {
       var w = ownerOf(parseHash().item);
-      if (w.owner === c && w.id && c.current !== w.id) show(w.id, true);
+      if (w.owner === c && w.id && c.current !== w.id && show(w.id, true) && o.url !== false && !(history.state && history.state.kDetail)) {
+        // a link straight to an item: put the page itself under it, so Back closes the item and stays on the site
+        var v = parseHash().view;
+        writeHash("", v, false, withFlag(null));
+        writeHash(c.prefix + w.id, v, true, withFlag("pushed"));
+      }
       return c.current;
     };
     c._sync = function (id) {
@@ -456,7 +461,7 @@
   K.theater = function (o) {
     if (theater) { if (o && o.items) for (var k in o.items) theater.items[k] = o.items[k]; return theater; }
     o = o || {};
-    var items = o.items || {}, layer, video, top, title, next, idle = null, pageY = 0, nextId = null;
+    var items = o.items || {}, layer, video, top, title, next, idle = null, pageY = 0, nextId = null, inerted = [];
     function esc(s) { return window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/["\\]/g, "\\$&"); }
     function item(id) {
       if (items[id]) return items[id];
@@ -483,6 +488,11 @@
       ["pointermove", "pointerdown", "keydown", "touchstart"].forEach(function (n) { layer.addEventListener(n, wake, { passive: true }); });
       // the page behind stays where it is: the layer swallows the wheel and the finger (no overflow change, so nothing reflows)
       ["wheel", "touchmove"].forEach(function (n) { layer.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+      // Esc closes from anywhere in the player, also when focus sits on the browser's own film controls (they swallow the key)
+      layer.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape" || document.fullscreenElement || ctl.current == null) return;
+        e.preventDefault(); e.stopPropagation(); ctl.close();
+      }, true);
       video.addEventListener("pause", wake); video.addEventListener("play", wake);
       video.addEventListener("ended", function () {
         var it = nextId && item(nextId);
@@ -511,7 +521,14 @@
           video.appendChild(tr);
         }
         title.textContent = it.title || ""; nextId = it.next || null; next.hidden = true;
-        if (layer.hidden) pageY = window.scrollY;
+        if (layer.hidden) {
+          pageY = window.scrollY;
+          // the page behind cannot take focus or clicks while the film is open (Tab stays in the player)
+          inerted = [];
+          Array.prototype.forEach.call(document.body.children, function (n) {
+            if (n !== layer && !n.inert && !/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(n.tagName)) { n.inert = true; inerted.push(n); }
+          });
+        }
         layer.hidden = false; layer.setAttribute("data-k-item-open", id);
         wake();
         if (!info.restored) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }   // sound only from the viewer's own tap
@@ -524,8 +541,16 @@
         clearTimeout(idle);
         try { video.pause(); video.removeAttribute("src"); video.load(); } catch (e) {}
         layer.hidden = true; layer.removeAttribute("data-k-item-open");
+        inerted.forEach(function (n) { n.inert = false; }); inerted = [];
         if (window.scrollY !== pageY) window.scrollTo(0, pageY);
         if (o.onClose) o.onClose(id);
+        // focus back on the film's own play control when nothing else took it (opened by a link, Forward, or a restored address)
+        setTimeout(function () {
+          var a = document.activeElement;
+          if (a && a !== document.body && a !== document.documentElement) return;
+          var bs = document.querySelectorAll('[data-k-play="' + esc(id) + '"]'), i;
+          for (i = 0; i < bs.length; i++) if (bs[i].getClientRects().length) { try { bs[i].focus({ preventScroll: true }); } catch (e) {} break; }
+        }, 0);
       }
     });
     ctl.items = items;

@@ -13,7 +13,9 @@ The type comes from the page's own <meta name="page-type"> (or --type). What is 
               phone the map fills the screen and the detail is a bottom sheet; at 390×844 with a finger the sheet's grab
               bar steps peek → half → full → peek, a drag down reaches the peek, half shows at least three list rows, and
               a tap or a pan on the map drops it to the peek
-  film        after the first play control is pressed the picture fills the window; Esc and Back return to the page
+  film        after the first play control is pressed the picture fills the window; Esc returns to the page
+  K.theater   on any page: deep links and Back, Esc from native controls and after Tab, keyboard focus on return
+              (including Forward), old subtitles disabled on a film change, scroll preserved after Esc and Back
 
 One JSON object on stdout: fails (hard, each with its fix), warns (fix or justify in a line), notes. Exit code 1 when
 anything fails. --page-js serves a local copy of the hosted page.js (test a change before it is deployed).
@@ -27,6 +29,7 @@ import json
 import sys
 import threading
 from pathlib import Path
+from urllib.parse import quote
 
 TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "free"]
 LOOK = {"report": "report", "tool": "tool", "slides": "report"}   # every other type: showcase
@@ -492,6 +495,194 @@ def check_sheet(page, a, rep: Report, out: dict):
     on_map("full", lambda pt, st: page.touchscreen.tap(pt["x"], pt["y"]), "map_tap_from_full", "sheet-map-tap", "tap")
 
 
+def check_theater(page, view, a, rep: Report, out: dict):
+    """Exercise the hosted player through its public controls. Keep each failure independent of later checks."""
+    from playwright.sync_api import TimeoutError
+
+    base = page.url.split("#")[0]
+    buttons = page.locator("[data-k-play]:visible")
+    player = page.locator(".k-theater:visible")
+    video = player.locator("video")
+    results = out.setdefault("film_checks", {})
+    out["page_js"] = page.evaluate("window.K?.page?.version")
+    controls = buttons.evaluate_all("""bs => bs.map((b, i) => {
+        const r = b.getBoundingClientRect();
+        return {i, id: b.dataset.kPlay, captions: !!(b.dataset.subtitles || b.querySelector('track')),
+                lower: r.top + scrollY + r.height/2 > innerHeight && r.left >= 0 && r.left + r.width/2 < innerWidth};
+    }).filter(b => b.id)""")
+    if not controls:
+        rep.note(f"{view}: no visible data-k-play controls for the theater checks")
+        return
+    first = controls[0]
+
+    def opened(p, film):
+        v = p.locator(".k-theater:visible video")
+        v.wait_for(state="visible", timeout=3500)
+        actual = v.evaluate("v => v.closest('.k-theater').dataset.kItemOpen")
+        if actual != film:
+            raise ValueError(f"expected film {film}, opened {actual}")
+
+    def start(control, keyboard=False):
+        b = buttons.nth(control["i"])
+        film = b.get_attribute("data-k-play", timeout=1500)
+        if keyboard:
+            b.focus(timeout=1500)
+            page.keyboard.press("Enter")
+        elif view == "phone":
+            b.tap(timeout=3000)
+        else:
+            b.click(timeout=3000)
+        opened(page, film)
+        return film
+
+    def close(p, key="Esc"):
+        if key == "Back":
+            # Return from evaluate before Back can destroy the document (a broken deep link).
+            p.evaluate("() => { setTimeout(() => history.back(), 0); }")
+        else:
+            p.keyboard.press("Escape")
+        try:
+            p.locator(".k-theater:visible").wait_for(state="hidden", timeout=1500)
+        except TimeoutError:
+            raise ValueError(f"{key} left the player open") from None
+        p.wait_for_timeout(150)   # browser scroll restoration and deferred focus
+        if not same_page(p.url, base):
+            raise ValueError(f"{key} left the page for {p.url[:120]}")
+        if "#watch=" in p.url:
+            raise ValueError(f"{key} kept the film address {p.url[:120]}")
+
+    def test(name, case, fix, action, *args):
+        key = "film-" + name
+        try:
+            if player.count():   # a previous Escape may have been swallowed
+                close(page, "Back")
+            detail = action(*args)
+            results.setdefault(key, {})[case] = detail if detail is not None else True
+        except Exception as e:
+            reason = str(e).splitlines()[0][:180]
+            results.setdefault(key, {})[case] = False
+            out.setdefault("film_errors", {}).setdefault(key, {})[case] = reason
+            if not isinstance(e, ValueError):
+                fix = "check media loading and control visibility in system Chrome, then rerun the player check"
+            rep.fail(key, f"{view}, {case}: {reason}", fix)
+
+    def deeplink():
+        link = page.context.new_page()  # inherits --login, --storage and the --page-js route
+        try:
+            link.goto("about:blank")   # commit a real previous entry, unlike the initial empty document
+            link.goto(base + "#watch=" + quote(first["id"]), wait_until="domcontentloaded", timeout=45000)
+            link.wait_for_timeout(a.wait)
+            opened(link, first["id"])
+            if not link.locator(".k-theater:visible video").evaluate("v => v.paused"):
+                raise ValueError("a linked film started playing without a tap")
+            close(link, "Back")
+        finally:
+            link.close()
+
+    def native(button):
+        start(first)
+        page.wait_for_function("""() => {
+            const v = document.querySelector('.k-theater video');
+            return v.controls && v.readyState >= 2 && v.currentTime > 0;
+        }""", timeout=8000)
+        r = video.bounding_box()
+        # Chrome's 48px buttons sit above the timeline. Mute precedes fullscreen and the overflow menu.
+        x = r["x"] + (24 if button == "play" else r["width"] - 120)
+        y = r["y"] + r["height"] - 48
+        page.mouse.move(x, y)
+        page.wait_for_timeout(150)
+        prop = "paused" if button == "play" else "muted"
+        before = video.evaluate(f"v => v.{prop}")
+        page.mouse.click(x, y)
+        page.wait_for_timeout(150)
+        if video.evaluate(f"v => v.{prop}", timeout=1000) == before:
+            raise RuntimeError(f"native {button} click at ({round(x)}, {round(y)}) did not change {prop}")
+        close(page)
+
+    def tabs(count):
+        start(first)
+        escaped = []
+        for i in range(count + 1):
+            if i:
+                page.keyboard.press("Tab")
+            if not player.evaluate("el => el.contains(document.activeElement)", timeout=1000):
+                escaped.append(i)
+        close(page)
+        if escaped:
+            raise ValueError(f"focus left the player after {escaped[0]} Tab presses")
+
+    def focus():
+        film = start(first, keyboard=True)
+        for step in ("Enter", "Forward"):
+            if step == "Forward":
+                page.evaluate("history.forward()")
+                opened(page, film)
+            close(page)
+            if page.evaluate("document.activeElement?.dataset.kPlay") != film:
+                raise ValueError(f"after {step} and Esc, focus did not return to a play control for {film}")
+
+    def captions(one, two):
+        film = start(one)
+        page.wait_for_timeout(2000)
+        # Removed tracks disappear from video.textTracks but can still paint a cue. Keep the objects.
+        old = video.evaluate_handle("v => [...v.textTracks]")
+        try:
+            if not old.evaluate("ts => ts.length"):
+                raise ValueError(f"no text track to check on {film}")
+            close(page)
+            if start(two) == film:
+                raise ValueError("both play controls opened the same film")
+            page.wait_for_timeout(500)
+            modes = video.evaluate("""(v, old) => ({
+                removed: old.filter(t => ![...v.textTracks].includes(t)).map(t => t.mode),
+                current: [...v.textTracks].map(t => t.mode)
+            })""", old)
+            close(page)
+            if (any(m != "disabled" for m in modes["removed"]) or modes["current"].count("showing") > 1
+                    or any(m not in ("disabled", "showing") for m in modes["current"])):
+                raise ValueError(f"track modes after switching films: {modes}")
+            return modes
+        finally:
+            old.dispose()
+
+    def scroll(control, key):
+        b = buttons.nth(control["i"])
+        b.evaluate("b => b.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'})")
+        page.wait_for_timeout(250)
+        y = page.evaluate("scrollY")
+        if y <= 2:
+            raise RuntimeError("could not scroll down to the lower play control")
+        start(control)
+        during = page.evaluate("scrollY")
+        close(page, key)
+        after = page.evaluate("scrollY")
+        if max(abs(y - during), abs(y - after)) > 2:
+            raise ValueError(f"scrollY before, during and after playback: {y}, {during}, {after}")
+        return [y, during, after]
+
+    test("deeplink-back", "#watch", "open linked films paused and put a clean page entry under the film (K.detail.restore)", deeplink)
+    if view == "desktop":   # touch Chrome has a different controls overlay
+        for button in ("play", "mute"):
+            test("esc-controls", button, "use native controls and refocus the video after playback or volume changes so Esc reaches the player", native, button)
+    for n in (1, 3, 6):
+        test("tab-esc", f"Tab × {n}", "cycle Tab inside the player and handle Esc before native controls consume it (K.theater)", tabs, n)
+    test("focus-return", "keyboard", "return focus to the film's play control with preventScroll, including after Forward", focus)
+    one = next((c for c in controls if c["captions"]), None)
+    if not one and page.locator(".k-theater video track").count():
+        one = first   # some sites supply subtitles through K.theater({items}) only
+    two = next((c for c in controls if one and c["id"] != one["id"]), None)
+    if one and two:
+        test("caption-ghost", "switch", "set every old text track to disabled before removing it, and show at most one new track", captions, one, two)
+    else:
+        rep.note(f"{view}: film-caption-ghost skipped (no subtitle track or no second film)")
+    lower = next((c for c in controls if c["lower"]), None)
+    if lower and page.evaluate("document.scrollingElement.scrollHeight > innerHeight + 2"):
+        for key in ("Esc", "Back"):
+            test("scroll", key, "keep scrollY when opening and restore it on both Esc and Back; focus with preventScroll", scroll, lower, key)
+    else:
+        rep.note(f"{view}: film-scroll skipped (no lower play control on a scrollable page)")
+
+
 def check_film(page, view, a, rep: Report, out: dict):
     pl = page.evaluate(PLAYER, a.open)
     if not pl:
@@ -518,18 +709,23 @@ def check_film(page, view, a, rep: Report, out: dict):
     if not fills:
         rep.fail(f"{view}-film-size", f"{view}: the playing picture is {round(top['w'])}×{round(top['h'])} in a {v['vw']}×{v['vh']} window ({round(100 * top['w'] / v['vw'])}% of its width)",
                  "play in the full-window player: black ground, the frame as large as it fits (K.theater); never in a drawer, a card or a column")
-    if view != "desktop":
+    theater = page.locator(".k-theater:visible").count()
+    if view != "desktop" and not theater:
         return
     page.keyboard.press("Escape")
     page.wait_for_timeout(600)
     v2 = page.evaluate(VIDEO)
     big = [x for x in v2["videos"] if not x["bg"] and x["playing"] and (x["w"] >= v2["vw"] * 0.98 or x["h"] >= v2["vh"] * 0.98)]
-    if big:
+    if big or page.locator(".k-theater:visible").count():
         rep.fail("film-esc", "Esc did not leave the player", "Esc, the back arrow and browser Back all return to the page (K.theater)")
     elif abs(v2["scrollY"] - y0) > 1:
         rep.fail("film-return", f"leaving the player moved the page by {round(v2['scrollY'] - y0)} px", "return to the scroll position the page had")
     if not same_page(page.url, href0):
         rep.fail("film-back", "leaving the player left the page", "the player is a layer on the page with its own history entry")
+    elif theater:
+        check_theater(page, view, a, rep, out)
+    else:
+        rep.note(f"{view}: no .k-theater player, so the hosted player checks were skipped")
 
 
 def run(a) -> dict:
@@ -614,10 +810,22 @@ def run(a) -> dict:
                     small = [x for x in v["videos"] if not x["bg"] and not x["inPlayer"] and x["w"] < min(640, v["vw"] - 32) * 0.95]
                     if small and view == "desktop":
                         rep.warn("video-small", f"an inline video is {round(small[0]['w'])} px wide", "show a film at least as wide as the text column, and open the full-window player from it (film.md)")
-                    if kind != "film":
-                        items(page, view, a, rep, kind or "", res)
+                    has_films = page.locator("[data-k-play]:visible").count()
+                    items(page, view, a, rep, kind or "", res)
+                    if has_films:
+                        # Item checks may leave a drawer or phone sheet covering the play controls.
+                        film_ctx, film_page = open_page(view, errors)
+                        if film_page:
+                            try:
+                                check_theater(film_page, view, a, rep, res)
+                            finally:
+                                film_ctx.close()
             except Exception as e:
-                rep.note(f"{view}: check stopped: {str(e).splitlines()[0][:160]}")
+                reason = f"{view}: check stopped: {str(e).splitlines()[0][:160]}"
+                if kind == "film" or "film_checks" in res:
+                    rep.fail("film-check", reason, "check that the film player loads and its controls are reachable")
+                else:
+                    rep.note(reason)
             if errors:
                 rep.note(f"{view}: page errors: " + "; ".join(errors[:3]))
             if a.shots:

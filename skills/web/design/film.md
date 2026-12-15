@@ -29,4 +29,13 @@ Reports, maps, stories and catalogs show a film at least as wide as the text col
 Follow the media-standard skill for frame rate, resolution and encoding. Give every film a poster (a frame of the film, not a title card), a `<track>` of subtitles when it has speech, and `preload="none"` until it is opened.
 
 ## Check
-`python scripts/page_check.py <page | URL>` (it reads `page-type`): after the first play control is pressed the picture fills the window (its box reaches the window's width or height and the player covers the window), nothing is audible before a tap, and Esc and Back return to the page without moving it. Then `shoot.py` and the verdict in `review.md`.
+Run `python scripts/page_check.py <page | URL>` (add `--login` for a protected site). It checks for sound before a tap and measures the first film against the window. On pages with `data-k-play`, read `film_checks` in each view's JSON. Each failure includes a fix.
+
+- A fresh `#watch=` link opens paused. Back closes it and stays on the page.
+- On desktop, Esc closes the player after clicking each of Chrome's play and mute buttons.
+- Focus stays inside the player through 1, 3 and 6 Tabs. Esc closes it each time.
+- After Enter opens a film, Esc returns focus to a play control for that film. Forward followed by Esc does the same.
+- With subtitles and two films, switching films disables the removed tracks and leaves at most one track showing.
+- From a lower play control, opening and closing with Esc or Back preserves the page position within 2 px.
+
+Check `notes` for skipped cases. Then run `shoot.py` and follow `review.md`.

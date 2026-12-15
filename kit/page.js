@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.1.4" };
+  K.page = { version: "1.1.8" };
 
   var ctrls = [], stack = [];
 
@@ -171,12 +171,14 @@
     window.kit.openDrawer = function (id) { drawerGen++; return open.apply(this, arguments); };
   }
   function openDrawer() { return document.querySelector(".k-drawer[data-open='true']"); }
-  function afterClick(fn) {
+  function afterClick(fn, touch) {
     var done = false;
     function run() { if (done) return; done = true; document.removeEventListener("click", onClick, true); fn(); }
     function onClick() { setTimeout(run, 0); }      // after the page's own click handlers
     document.addEventListener("click", onClick, true);
-    setTimeout(run, 400);                           // no click followed (a prevented touch)
+    // no click followed: a prevented touch, or WebKit, which sends no click for a tap on plain text. 150 ms keeps the
+    // response inside the 150 ms target there (research builder measured 409 ms); a mouse always gets its click.
+    setTimeout(run, touch ? 150 : 400);
   }
   document.addEventListener("pointerdown", function (e) {
     wrapKit();
@@ -201,7 +203,7 @@
       afterClick(function () {
         if (c.current == null || c._gen !== gen || c.guarded()) return;   // the click opened something else, or the card is in use
         if (how === "collapse") c.collapse(); else c.close();
-      });
+      }, d.touch);
     });
     var dr = d.drawer;
     if (dr && window.kit && window.kit.closeDrawers && !dr.contains(d.t) && !dr.contains(up) &&
@@ -209,7 +211,7 @@
       afterClick(function () {
         if (drawerGen !== d.dgen || openDrawer() !== dr || busy(dr)) return;
         window.kit.closeDrawers();
-      });
+      }, d.touch);
     }
   }, true);
   document.addEventListener("keydown", function (e) {
@@ -439,7 +441,7 @@
           try { b = decodeURIComponent(b); } catch (err) {}
           if (a !== b) return;
           drop();
-        });
+        }, e.pointerType !== "mouse");
       }, true);
     }
     var api = { el: el, rest: rest, to: to, active: function () { return on; }, px: function (r) { return on ? shown(r || rest) : 0; } };
@@ -493,10 +495,26 @@
       ["wheel", "touchmove"].forEach(function (n) { layer.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
       // Esc closes from anywhere in the player, also when focus sits on the browser's own film controls (they swallow the key)
       layer.addEventListener("keydown", function (e) {
-        if (e.key !== "Escape" || document.fullscreenElement || ctl.current == null) return;
+        if (document.fullscreenElement || ctl.current == null) return;
+        if (e.key === "Tab") {
+          // Tab cycles the back arrow, the film and the next button only: inside the browser's own controls Chromium
+          // keeps every key, so Esc would stop closing. Space and the arrows still work on the focused film.
+          var stops = [layer.querySelector(".k-theater__back"), video].concat(next.hidden ? [] : [next]);
+          var i = stops.indexOf(document.activeElement);
+          e.preventDefault();
+          try { stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus({ preventScroll: true }); } catch (err) {}
+          wake();
+          return;
+        }
+        if (e.key !== "Escape") return;
         e.preventDefault(); e.stopPropagation(); ctl.close();
       }, true);
       video.addEventListener("pause", wake); video.addEventListener("play", wake);
+      // Chromium keeps keys inside its own film controls after a click on them: give focus back to the film itself,
+      // so Esc still closes the player (reported by the china-city-films round-2 review)
+      ["pause", "play", "volumechange", "seeked", "ratechange"].forEach(function (n) {
+        video.addEventListener(n, function () { if (!layer.hidden && document.activeElement === video) { try { video.blur(); video.focus({ preventScroll: true }); } catch (e) {} } });
+      });
       video.addEventListener("ended", function () {
         var it = nextId && item(nextId);
         if (it) { next.textContent = (o.nextLabel || "下一部：") + (it.title || ""); next.hidden = false; wake(); }
@@ -516,6 +534,8 @@
         var it = item(id);
         if (!it || !it.src) return false;
         build();
+        // turn the old subtitles off before removing them, or their cue stays painted under the next film's (places review)
+        Array.prototype.forEach.call(video.textTracks || [], function (tt) { tt.mode = "disabled"; });
         while (video.firstChild) video.removeChild(video.firstChild);
         if (it.poster) video.poster = it.poster; else video.removeAttribute("poster");
         video.src = it.src;

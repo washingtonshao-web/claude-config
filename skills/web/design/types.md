@@ -7,7 +7,7 @@ Every page I will look at (a Falconshire site, an Artifact, a local HTML page) i
 <meta name="page-look" content="report">   <!-- only when it differs from the type's default look -->
 ```
 
-The checks read the type from the page (`review.md`), so a later worker, reviewer or publish step never has to be told. A site takes the type of its home page's main job; other pages in it may be another type (a map site's method page is a report). Artifacts and Falconshire sites use the same list.
+Review (`review.md`) and both post-release checks (`publish.py` and Publisher's `pages_commit.py`) read the type from each page. The home type describes the site, but a map site's method page can be a report. Artifacts and Falconshire sites use the same list.
 
 | Type (id) | Use it when | First screen | Main interaction | Default look | Details |
 |---|---|---|---|---|---|

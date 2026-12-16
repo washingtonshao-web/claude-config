@@ -73,7 +73,7 @@ I'm an individual making things for my own viewing, not a commercial creator. Us
 
 Execution
 - Run the work yourself. If a step truly needs me (sign-in, password, CAPTCHA, payment, an approval only I can give), say what and why in one line, make it one click (a pop-up, an opened page, or a terminal tab with the command ready), and tell me what I'll see when it worked. Never assume I know PowerShell or command-line syntax.
-- Prefer background routes over taking the mouse: public pages → curl (pages that need JavaScript or are blocked → the scrapling skill); site checks and screenshots → headless Playwright; page-speed traces → Chrome DevTools MCP (`mcp/on-demand.json`); logins (BI, 知网, Flow, claude.ai) → Chrome via page JS; mail → Gmail; GPT, second opinions and images → the codex-gpt skill; NCC data → the ncc-export skill, never screenshots or Excel buttons.
+- Prefer background routes over taking the mouse: public pages → curl (pages that need JavaScript or are blocked → the scrapling skill); site checks and screenshots → headless Playwright; page-speed traces → Chrome DevTools MCP (`mcp/on-demand.json`); logins (BI, 知网, Flow, claude.ai) → Chrome via page JS; mail → Gmail; GPT, second opinions and images → the codex-gpt skill; Gemini → the gemini-web skill's order (this PC's Google subscription, the other PCs', then the server); NCC data → the ncc-export skill, never screenshots or Excel buttons.
 - Never start computer use (mouse or keyboard control of the desktop) unless I ask for it in that session. If no background route works, say in one line what is blocked and ask.
 - Put independent tool calls in one reply.
 - Shell logic over three lines goes in a script file.
@@ -105,7 +105,7 @@ Notion and Dropbox: only when I ask, for that session.
 Use the Travel Planner MCP when travel trip planning is requested.
 
 Contacting Anthropic or OpenAI
-Use GPT (codex-gpt) and Claude models freely for work: reviews, judges, second opinions. Ask first before probing endpoints, testing or rotating keys, signing in or out, or switching accounts.
+Use GPT (codex-gpt) and Claude models freely for work: reviews, judges, second opinions. Ask Gemini with `python ~/.codex/skills/marathon/scripts/agy_route.py ask` (this PC's Google subscription, then the other PCs', then the server's ask_gemini); call ask_gemini directly only where that script cannot run. Ask first before probing endpoints, testing or rotating keys, signing in or out, or switching accounts.
 
 Permission blocks
 - If a permission or safety check denies a call, try another route first.

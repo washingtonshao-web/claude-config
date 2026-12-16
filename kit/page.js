@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.1.8" };
+  K.page = { version: "1.1.10" };
 
   var ctrls = [], stack = [];
 
@@ -49,10 +49,25 @@
     var o = ownerOf(parseHash().item);
     ctrls.slice().forEach(function (c) { c._sync(c === o.owner ? o.id : null); });
   }
+  // Closing a detail goes Back, and Back restores the scroll the entry was opened at: keep the reader where they are.
+  var keepY = null, userY = window.scrollY;
+  window.addEventListener("scroll", function () { if (keepY == null) userY = window.scrollY; }, { passive: true });
+  function pin() { if (keepY != null && window.scrollY !== keepY) window.scrollTo(0, keepY); }
+  function scrollMode(m) { try { if ("scrollRestoration" in history) history.scrollRestoration = m; } catch (e) {} }
   window.addEventListener("popstate", function () {
+    var was = stack.length > 0, y = userY;
     route();
+    // a detail closed by Back, Esc, x or a click outside: the address names nothing now. A same-page anchor (#s3) also
+    // closes it, but there the browser's own jump is the point, so it is left alone (1.1.10)
+    if (was && !stack.length && !parseHash().item) {
+      keepY = y; pin();
+      requestAnimationFrame(function () { pin(); requestAnimationFrame(function () {
+        pin(); keepY = null; userY = window.scrollY; if (!stack.length) scrollMode("auto"); }); });
+    }
     ctrls.slice().forEach(function (c) { c._settled(); });
+    if (afterBack) { var f = afterBack; afterBack = null; if (Date.now() - f.at < 1000) f(); }
   });
+  var afterBack = null;                         // a link clicked outside an open card: followed once the card's Back is done
 
   /* ---------- what keeps a surface open ---------- */
   function busy(el) {
@@ -97,6 +112,7 @@
       if (c.el) c.el.setAttribute("data-k-item-open", id);
       var i = stack.indexOf(c); if (i >= 0) stack.splice(i, 1);
       stack.push(c);
+      if (o.url !== false) scrollMode("manual");   // WebKit restores scroll after popstate; manual stops it at the source
       return true;
     }
     function hide() {
@@ -105,6 +121,7 @@
       c.current = null; c._gen++;
       if (c.el) c.el.removeAttribute("data-k-item-open");
       var i = stack.indexOf(c); if (i >= 0) stack.splice(i, 1);
+      if (!stack.length) setTimeout(function () { if (!stack.length && keepY == null) scrollMode("auto"); }, 100);
       if (o.hide) o.hide(was);
       var f = from; from = null;
       if (f && f.focus && document.contains(f)) { try { f.focus({ preventScroll: true }); } catch (e) {} }
@@ -202,7 +219,12 @@
       if (inside(c.el, d.t, c.inside) || inside(c.el, up, c.inside)) return;
       afterClick(function () {
         if (c.current == null || c._gen !== gen || c.guarded()) return;   // the click opened something else, or the card is in use
-        if (how === "collapse") c.collapse(); else c.close();
+        if (how === "collapse") { c.collapse(); return; }
+        // the card's close goes Back, which cancels a link's own navigation: follow a link that leaves the page after it
+        var link = up.closest && up.closest("a[href]");
+        if (link && !link.target && !link.hasAttribute("download") && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+            link.href.split("#")[0] !== location.href.split("#")[0]) { afterBack = function () { location.assign(link.href); }; afterBack.at = Date.now(); }
+        c.close();
       }, d.touch);
     });
     var dr = d.drawer;

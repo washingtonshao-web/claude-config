@@ -23,13 +23,13 @@ Reference: 历史动画短片 `history-films` (the cover fills the first screen;
 ```
 
 ## A film on another type of page
-Reports, maps, stories and catalogs show a film at least as wide as the text column, with its poster and a play button that opens the same full-window player. In a drawer or card use a poster. Inline tutorials may fill the text column.
+Reports, maps, stories and catalogs show a film at least as wide as the text column, with its poster and a play button that opens the same full-window player. Never a film in a drawer, a popup or a card narrower than half the window.
 
 ## Files
 Follow the media-standard skill for frame rate, resolution and encoding. Give every film a poster (a frame of the film, not a title card), a `<track>` of subtitles when it has speech, and `preload="none"` until it is opened.
 
 ## Check
-Run `python scripts/page_check.py <page | URL>` (add `--login` for a protected site). It checks sound before a tap and film size after play, including inside details. On pages with `data-k-play`, read `film_checks` in each view's JSON. Each failure includes a fix.
+Run `python scripts/page_check.py <page | URL>` (add `--login` for a protected site). It checks for sound before a tap and measures the first film against the window. On pages with `data-k-play`, read `film_checks` in each view's JSON. Each failure includes a fix.
 
 - A fresh `#watch=` link opens paused. Back closes it and stays on the page.
 - On desktop, Esc closes the player after clicking each of Chrome's play and mute buttons.

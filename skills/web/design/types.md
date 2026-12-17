@@ -38,7 +38,7 @@ The behaviour is one hosted file, `https://tiles.falconshire.com/kit/page.js` (`
 | Surface (`kind`) | Click outside | Another mark | Esc and browser Back |
 |---|---|---|---|
 | Floating card beside its mark (`card`) | Closes, and the click still does what it would have done | Switches in place | Close |
-| Panel that holds the list, beside or over a map (`panel`) | Empty map returns to the list | Switches in place | Back to the list |
+| Panel that holds the list, beside or over a map (`panel`) | Stays: the reader keeps their place | Switches in place | Back to the list |
 | Drawer over the content (`drawer`) | Closes | Switches in place | Close |
 | Phone bottom sheet (`sheet`) | Drops to its lowest rest; does not close | Switches, height unchanged | Close |
 | Full-window film player (`player`) | Stays: a click is play or pause | n/a | Close |
@@ -53,4 +53,4 @@ A click outside means press and release both outside the surface with under 3 px
 - On a page that scrolls, a card travels with its mark. A panel fixed to the window belongs to the map type only.
 - A card is a key number or two, a small picture or chart, and at most three lines of text; no sentence repeated on every card. An item with nothing worth opening is not clickable.
 - Search appears when a page lists more than about 30 items, and then stays pinned at the top of its panel or under the header. Fewer items need no search box.
-- A film on any type of page is shown at least as wide as the text column, and its play button opens the full-window player (`film.md`). Only a preview belongs in a drawer or small card.
+- A film on any type of page is shown at least as wide as the text column, and its play button opens the full-window player (`film.md`). Never a film in a drawer or a small card.

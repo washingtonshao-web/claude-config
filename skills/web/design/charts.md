@@ -13,7 +13,7 @@ The dataviz skill decides chart form, marks and interaction. This file decides t
 - Bars start at zero and are sorted by value unless order itself carries meaning (time, rank change).
 - Hairline grid in one direction only; no chart border; no background fill.
 - Thousands separators; the same decimals within one chart; negative changes in red, positive in the accent.
-- Source line under every chart, 12px, muted.
+- Source line under every chart, 12px, muted (report look; a showcase page may leave it out, SKILL.md Honesty).
 - On a web page, a mark that stands for one entity is clickable and opens that entity's card or a detail panel under the chart (`SKILL.md`, Interaction). Small dots are hard to hit: let a click take the nearest mark within about 24px, and give the panel previous / next buttons. The chosen mark stays visibly selected while its detail is open (outline plus the rest dimmed; `SKILL.md`, Interaction feel). The hover tooltip stays as a preview; the static reading must not depend on either.
 
 ## Styles

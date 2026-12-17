@@ -28,6 +28,7 @@ Write this as a comment at the top of the page's stylesheet, then build from it.
 ## 4. Below the first screen
 - Keep the world: the same palette, textures and image style all the way down. Reuse the kit's mechanics (grid, search, chips, drawer, tabs) and re-skin them through the `--k-*` tokens; do not rewrite them and do not fall back to the white editorial page. A single-theme page sets its tokens on `:root` and repeats them under the kit's two dark-mode selectors (`kit-reference.md`).
 - The site's own images (cover, banners, section illustrations) share one style. The items of a collection keep their own: film posters, paintings, photographs of objects or animals.
+- No source lines under pictures, maps or charts: they read as a report. Sources worth keeping go in one drawer or the footer.
 - Every screen carries something to look at (a picture, a map, the object itself), not paragraphs alone. Catalogs show real photographs of the actual thing.
 - A tool or personal dashboard puts the working control and a real result on the first screen; the theme frames it and never hides it.
 - Group with space, rules and the scene itself before reaching for cards. When cards are right (a catalog), give them one shape and one image ratio.

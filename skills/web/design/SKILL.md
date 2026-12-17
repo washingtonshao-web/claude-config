@@ -67,7 +67,7 @@ The kit at `E:\Claude\sites\_kit` (`v1.css`, `v1.js`, `styles/editorial.css`, `m
 - **Contrast.** Text at least 4.5:1 against its background, measured on the image when text sits on a picture; chart marks at least 3:1.
 - **Chinese typography.** Space between Chinese and Latin text or numbers ("出口 1,726 亿美元"); full-width punctuation in Chinese sentences; thousands separators; dates as 2026年6月 or 2026-06; units in the subtitle or right after the number. No uppercase or wide letter-spacing on Chinese.
 - **Interaction feel.** A click never jumps the page; panels have Back as well as Close; no dark overlay behind side panels; nothing flashes white between states; anything clicked responds within 150 ms. A clicked chart mark (bar, dot, region, row) shows at once that it is the chosen one and stays so until cleared: a dark outline or marker on it and the other marks dimmed, never a colour change alone; clicking it again, Close or Esc clears it. Without that the reader cannot tell which mark the detail belongs to (2026-12-15). A floating card or drawer closes on a click outside it, and the address names the open item (`types.md`). Over a map the wheel zooms at once, with no click and no Ctrl, and the page is never trapped (`maps.md`).
-- **Honesty.** Every figure and table has a source line. Label illustrative data 示例.
+- **Honesty.** Under the report look every figure and table has a source line. A showcase page needs none: drop source lines, or keep the sources in one drawer or footer if they are worth having (owner, 2026-12-18). Label illustrative data 示例 under either look.
 - **Website Library labels.** A site's library title, description, category and tags follow `publisher/METADATA-STYLE.md` in the GitHub repo washingtonshao-web/model-switchboard.
 
 ## Restraint (what I keep deleting)
@@ -82,7 +82,7 @@ Report look only: no slogans, taglines or mottos; a subtitle only when it carrie
 What stays:
 - A count that answers the reader's own filter or search ("视野内 23 种", "显示 10 / 21") is part of the control, not a vanity counter.
 - Caveats and limits stay, once each: beside the number they qualify, or in the method and sources section. Not as a banner, and not repeated on every item.
-- Every fact, number and source of the page you are rebuilding stays; a total that was decoration becomes a row in a table or a line in the method.
+- Every fact, number and source of the page you are rebuilding stays (a showcase page may drop its source lines, see Honesty); a total that was decoration becomes a row in a table or a line in the method.
 
 `shoot.py --look` lists the stamps, counters and tool names it finds as `restraint`; remove each one or be able to say why the reader needs it.
 

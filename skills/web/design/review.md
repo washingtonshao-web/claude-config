@@ -17,6 +17,7 @@ python scripts/shoot.py <page.html | URL> --look report|showcase|tool [--full] [
 - `--look` may be left out when the page carries `<meta name="page-type">` (`types.md`): the look comes from the type, or from `page-look`, and both go into the log. A page with neither gets a note asking for the type.
 - Every page with a type also runs `python scripts/page_check.py <page.html | URL> [--login] [--type T] [--open CSS]`: one JSON line with the type's measured contract, each failure with its fix. Every type: opening an item changes the address, Esc and browser Back close it without leaving the site or moving the page, a floating card or drawer closes on a click outside it, nothing plays sound before a tap. `map`: the map covers the window under the nav, nothing sits between nav and map, the panel floats over the map and is at most 400 px wide, DOM markers do not overlap, and on the phone the map fills the screen and the detail is a sheet. `film`: after the first play control is pressed the picture fills the window. Any type: an inline video narrower than the text column is reported. `fails` are hard failures; `warns` are fixed or justified in one line each. Mark the things it clicks so it finds them: `data-k-item="<id>"` on a row or marker that opens an item, `data-k-detail="card|panel|drawer|sheet"` on the surface (the hosted `page.js` sets this itself), `data-k-map` on a hand-made map, `data-k-play` on a play control.
 - A page with a map also runs `python scripts/wheel_check.py <page.html | URL> [--login] [--map CSS] [--panel CSS]`: one JSON line; `zoom`, `escape`, `panel` and `return` must all be ok (rules in `maps.md`, Interaction). A failure is a hard failure.
+- A canvas page also runs `python scripts/board_check.py <page.html | URL> [--login] [--board CSS] [--stops CSS]`: one JSON line; the page must not scroll, and no text may be on screen under the floor (12 px with Chinese, 11 px without) at the opening view or at any zone the index flies to, on desktop and phone (`canvas.md`). A failure is a hard failure.
 - A protected live URL reports `"gated": true`: rerun with `--login`, or shoot the local build. A page with its own PIN: `--storage KEY=VALUE`.
 
 ## 2. What a script cannot see
@@ -34,7 +35,7 @@ Give the reviewer:
 - the page's type, purpose, reader and look in two lines, and the type's row from the `types.md` table. Do not give it the script output before it answers.
 
 Ask exactly this, and nothing about points:
-1. For a showcase: of these three pages, which looks weakest and why? For a report: can you state the finding and its evidence from the first screen alone?
+1. For a showcase: of these three pages, which looks weakest and why? For a report: can you state the finding and its evidence from the first screen alone? For a canvas: from the overview alone, what does this system do, where does it start and end, and what are its parts?
 2. Would the owner call this page 好看 for its purpose, or would they call it plain, empty, cluttered or ugly? Say which, and where.
 3. The three worst things about how it looks, most important first, each with the fix.
 4. One word: ship, fix or rebuild.

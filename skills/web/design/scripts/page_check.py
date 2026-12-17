@@ -32,8 +32,8 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "free"]
-LOOK = {"report": "report", "tool": "tool", "slides": "report"}   # every other type: showcase
+TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "canvas", "free"]
+LOOK = {"report": "report", "tool": "tool", "slides": "report", "canvas": "report"}   # every other type: showcase
 VIEWS = {"desktop": dict(viewport={"width": 1440, "height": 900}),
          "phone": dict(viewport={"width": 440, "height": 760}, device_scale_factor=2, is_mobile=True, has_touch=True),
          "sheet": dict(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True)}
@@ -112,7 +112,10 @@ LIT = r"""id => {
     if (on !== null || cur !== null) return (on !== null && on !== 'false' && on !== '0') || !!(cur && cur !== 'false');
     return (id && (key === id || e.id === id)) || e.matches('.is-sel,.has-sel,.sel-pin,.selected,.is-selected,.highlighted,.is-current');
   });
-  if (!lit.length && !marks.length && (map.matches('canvas') || map.querySelector('canvas'))) return null;
+  const lib = '.maplibregl-map,.mapboxgl-map,.leaflet-container';
+  // a 3D scene shows the choice in the picture: no mark of this id, and no map library that would cluster it
+  const scene = !map.closest(lib) && !map.querySelector(lib) && !marks.some(e => e.dataset.kItem === id || e.dataset.id === id);
+  if (!lit.length && (!marks.length || scene) && (map.matches('canvas') || map.querySelector('canvas'))) return null;
   return lit.filter(e => !lit.some(other => other !== e && other.contains(e))).length;
 }"""
 
@@ -993,7 +996,7 @@ def run(a) -> dict:
             if view == a.views.split(",")[0].strip():
                 out["type"], out["look"] = kind, meta["look"] or (LOOK.get(kind, "showcase") if kind else None)
                 if not kind:
-                    rep.fail("type", "the page does not say what type it is", 'add <meta name="page-type" content="…"> (types.md: report, tool, map, catalog, film, story, hub, slides, game, or free with page-type-why)')
+                    rep.fail("type", "the page does not say what type it is", 'add <meta name="page-type" content="…"> (types.md: report, tool, map, catalog, film, story, hub, slides, game, canvas, or free with page-type-why)')
                 elif kind not in TYPES:
                     rep.fail("type", f'unknown page-type "{kind}"', "one of: " + ", ".join(TYPES))
                 elif kind == "free" and not (meta["why"] and meta["look"]):

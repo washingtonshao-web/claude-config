@@ -6,7 +6,7 @@ description: Design rules before building, restyling or visually reviewing websi
 # Design
 
 ## How to use this skill
-1. Decide the page's **type** (`types.md`: nine types, or `free` with a reason when none fits) and its **look** from its purpose (next section). Say both in your first line of work and write the type into the page (`<meta name="page-type">`); every later check reads it from there.
+1. Decide the page's **type** (`types.md`: ten types, or `free` with a reason when none fits) and its **look** from its purpose (next section). Say both in your first line of work and write the type into the page (`<meta name="page-type">`); every later check reads it from there.
 2. Read this file, then only the reference files for what you are producing. **In Codex, also read `references/codex.md`**: it replaces the steps that name Claude tools.
 
 | Output | Also read |
@@ -16,6 +16,7 @@ description: Design rules before building, restyling or visually reviewing websi
 | A page with the report look (research, brief, data atlas, decision page) | `web.md`, `kit-reference.md`, `charts.md` |
 | A page with the showcase look (home or hub page, travel, story or history atlas, catalog or 图鉴, game, film page, personal dashboard or tool) | `showcase.md`, `shelf.md`, `images.md` (plus `kit-reference.md` for the components you reuse) |
 | Any map (atlas, drill-down, route, bubbles) | `maps.md` |
+| A canvas: one pan-and-zoom board that explains a whole system or process (画布, 白板, 全景图, 流程全图) | `canvas.md` (plus `diagrams.md` and the diagram-design skill for the connectors) |
 | Artifact, or a local single-file HTML page | `artifact.md`, `kit-reference.md` |
 | Any chart (HTML/SVG, matplotlib, pptx, docx) | `charts.md` (plus the dataviz skill for chart method) |
 | Diagrams | `diagrams.md` (+ the diagram-design skill) |

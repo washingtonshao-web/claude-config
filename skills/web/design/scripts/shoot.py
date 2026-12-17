@@ -390,8 +390,8 @@ def login_state(p, report):
 
 
 # Page types (types.md) and the look each one takes unless the page sets page-look.
-PAGE_TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "free"]
-TYPE_LOOK = {"report": "report", "tool": "tool", "slides": "report"}
+PAGE_TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "canvas", "free"]
+TYPE_LOOK = {"report": "report", "tool": "tool", "slides": "report", "canvas": "report"}
 PAGE_META_JS = r"""() => { const g = n => ((document.querySelector('meta[name="' + n + '"]') || {}).content || '').trim().toLowerCase();
   return { type: g('page-type'), look: g('page-look') }; }"""
 

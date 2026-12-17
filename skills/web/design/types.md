@@ -1,6 +1,6 @@
 # Page types (decided 2026-12-14)
 
-Every page I will look at (a Falconshire site, an Artifact, a local HTML page) is built as one of nine types. The type fixes the skeleton: what the first screen carries and how details open and close. The look (SKILL.md) fixes the style. Pick the type before building, say it in your first line of work, and write it into the page's `<head>`:
+Every page I will look at (a Falconshire site, an Artifact, a local HTML page) is built as one of ten types. The type fixes the skeleton: what the first screen carries and how details open and close. The look (SKILL.md) fixes the style. Pick the type before building, say it in your first line of work, and write it into the page's `<head>`:
 
 ```html
 <meta name="page-type" content="map">
@@ -19,6 +19,7 @@ Review (`review.md`) and both post-release checks (`publish.py` and Publisher's 
 | 故事 `story` | One thing told in order | One scene fills the screen with the title over it | Scroll, or step through | showcase | `showcase.md` |
 | 门户 `hub` | It leads to other pages | One scene and the ways in | Choose one | showcase | `showcase.md` |
 | 幻灯 `slides` | Presented in person | A 16:9 stage scaled to the window | Page through | report | `slides.md` |
+| 画布 `canvas` | A whole system or process must be seen at once and then explored | The whole board fitted to the window under a slim bar: the system's shape, its zones and the main path | Zoom, fly to a zone, open a node | report; a board made to enjoy sets `page-look` to showcase | `canvas.md` |
 | 游戏 `game` | Played | The playable picture, one step from starting | Play | showcase | `web.md` "Game" |
 
 **None fits:** design it freely. Write `<meta name="page-type" content="free">` and one sentence of why in `<meta name="page-type-why" content="…">`, set `page-look`, and the page gets the general checks only. Do not bend a page into a type it does not fit, and do not use `free` to step around a type that does fit.
@@ -28,6 +29,7 @@ Review (`review.md`) and both post-release checks (`publish.py` and Publisher's 
 - **catalog:** detail opens in a drawer (a bottom sheet on phones) and closes on a click outside it; the grid keeps its scroll position.
 - **story:** the reader always sees where they are (a step count or a thin progress line). A map or film inside a story follows the map or film rules for that block.
 - **hub:** every destination is visible and grouped on the page; nothing is reachable only through search.
+- **canvas:** the page never scrolls, only the board moves; nothing is on screen under 12 px at any view it rests on; the zones are also an index and a path (上一步 / 下一步); cards open in window space (`canvas.md`).
 - **game:** silent until the first tap (`web.md` "Sound"); the kit only for menus and overlays.
 
 ## Defaults for every type

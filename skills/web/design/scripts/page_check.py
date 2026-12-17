@@ -112,10 +112,7 @@ LIT = r"""id => {
     if (on !== null || cur !== null) return (on !== null && on !== 'false' && on !== '0') || !!(cur && cur !== 'false');
     return (id && (key === id || e.id === id)) || e.matches('.is-sel,.has-sel,.sel-pin,.selected,.is-selected,.highlighted,.is-current');
   });
-  const lib = '.maplibregl-map,.mapboxgl-map,.leaflet-container';
-  // a 3D scene shows the choice in the picture: no mark of this id, and no map library that would cluster it
-  const scene = !map.closest(lib) && !map.querySelector(lib) && !marks.some(e => e.dataset.kItem === id || e.dataset.id === id);
-  if (!lit.length && (!marks.length || scene) && (map.matches('canvas') || map.querySelector('canvas'))) return null;
+  if (!lit.length && !marks.length && (map.matches('canvas') || map.querySelector('canvas'))) return null;
   return lit.filter(e => !lit.some(other => other !== e && other.contains(e))).length;
 }"""
 

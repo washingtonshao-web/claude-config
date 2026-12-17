@@ -47,7 +47,7 @@ Git
 - Pull before working; commit and push before finishing. Never force-push main.
 - Stage only your own files. End commits with `Agent: claude`, `Agent: codex` or `Agent: antigravity`.
 - No repos in Dropbox; files over ~10 MB go to the sites server (AWS Singapore) or GitHub Releases.
-- Before rebuilding or guessing at existing code, find its source: first GitHub (washingtonshao-web) and AWS Singapore (/opt/<name>, /srv/<name>); if neither has it, search the four PCs (home, amd, work, laptop) over SSH: their repos folders and project roots.
+- Before rebuilding or guessing at existing code, find its source: first GitHub (washingtonshao-web) and AWS Singapore (/opt/<name>, /srv/<name>); if neither has it, search the five PCs (home, amd, work, laptop, laptop2) over SSH: their repos folders and project roots.
 Sites
 - Slug = repo name, no claude-/codex- prefix; any of the three agents may publish any site.
 - Commit before publishing. One-off pages live in <slug>/ of repo `pages`; after a Publisher-connector publish run `python E:\Claude\sites\pages_commit.py <slug> <file> --owner <claude|codex>` (Antigravity publishes as owner claude and adds `--agent antigravity`).

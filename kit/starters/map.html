@@ -43,6 +43,7 @@
   .mp-pin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; background: var(--k-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); cursor: pointer; padding: 0; }
   .mp-pin[data-hot="true"], .mp-pin[data-on="true"] { width: 24px; height: 24px; outline: 3px solid rgba(255, 255, 255, .85); }
   .mp-cluster { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 17px; border: 2px solid #fff; background: var(--k-ink); color: var(--k-surface); font: 600 14px/30px var(--k-font); text-align: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+  .mp-cluster[data-on], .mp-cluster[data-hot] { background: var(--k-accent); outline: 3px solid var(--k-ink); }
   @media (max-width: 719px) {
     .mp-ctl button { width: 44px; height: 44px; }
     /* a finger needs 44 px: the button grows, the dot it shows stays the same */
@@ -111,7 +112,7 @@ ITEMS.slice().sort(function (a, b) { return b.v - a.v; }).forEach(function (d) {
 var sheet = K.sheet(panel, { handle: ".mp-panel__head", body: "#body" });
 var card = K.detail({
   el: panel,
-  kind: function () { return phone.matches ? "sheet" : "panel"; },   // panel: a click on empty map leaves it; sheet: it drops to the peek
+  kind: function () { return phone.matches ? "sheet" : "panel"; },   // empty map: back to the list on desktop, peek on phones
   collapse: function () { sheet.to("peek"); },
   show: function (id) {
     var d = BY[id]; if (!d) return false;                              // unknown ids (a section anchor) are not ours
@@ -129,6 +130,9 @@ var card = K.detail({
 function light(id, attr) {
   document.querySelectorAll("[" + attr + "]").forEach(function (e) { e.removeAttribute(attr); });
   if (id) document.querySelectorAll('[data-k-item="' + id + '"]').forEach(function (e) { e.setAttribute(attr, "true"); });
+  if (id) document.querySelectorAll(".mp-cluster").forEach(function (e) {
+    if (e.members && e.members.has(id)) e.setAttribute(attr, "true");
+  });
 }
 function pad() { return phone.matches ? { bottom: Math.round(innerHeight * 0.5) } : { right: panel.hasAttribute("data-folded") ? 0 : 404 }; }
 
@@ -168,6 +172,11 @@ K.basemap("#map", { bounds: HOME, quiet: true, controls: false, wheel: { panels:
       var el = document.createElement("button"); el.type = "button";
       if (p.cluster) {
         el.className = "mp-cluster"; el.textContent = p.point_count; el.setAttribute("aria-label", p.point_count + " 个，点击放大");
+        // Resolve once per marker. Selection may have changed while the worker was answering.
+        map.getSource("items").getClusterLeaves(p.cluster_id, p.point_count, 0).then(function (leaves) {
+          el.members = new Set(leaves.map(function (leaf) { return leaf.properties.id; }));
+          if (el.members.has(card.current)) el.setAttribute("data-on", "true");
+        });
         el.onclick = function () { map.getSource("items").getClusterExpansionZoom(p.cluster_id).then(function (z) { map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3 }); }); };
       } else {
         el.className = "mp-pin"; el.setAttribute("data-k-item", p.id); el.setAttribute("aria-label", BY[p.id].n);

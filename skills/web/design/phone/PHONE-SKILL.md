@@ -32,7 +32,7 @@ A web page is one of nine types; the type fixes the first screen and how details
 | Slides | A 16:9 stage scaled to the window | Page through |
 | Game | The playable picture, one step from starting | Play |
 
-None fits: design it freely and say why in one sentence. On every type: a floating card or drawer closes on a click outside it (a list panel beside a map and a playing film do not); the address names the open item, so a link opens it and Back closes it; tabs and language switches sit at the top right, one language per view; map markers never pile on each other; search only when there are more than about 30 items; a film is never shown in a small card.
+None fits: design it freely and say why in one sentence. On every type: a floating card or drawer closes on a click outside it (empty map restores the panel list, a player stays open); the address names the open item, so a link opens it and Back closes it; tabs and language switches sit at the top right, one language per view; map markers never pile on each other; search only when there are more than about 30 items; a film is never shown in a small card.
 
 ## 2. Rules for every piece
 - **Conclusion first** (report look): titles state the finding ("Germany still leads"), not the topic ("Exports by country"); the subtitle carries measure, unit and period.

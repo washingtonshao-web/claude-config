@@ -7,7 +7,7 @@
 The type comes from the page's own <meta name="page-type"> (or --type). What is checked:
   every type  nothing audible before a tap; when the page marks item openers (data-k-item, data-k-open): opening one
               changes the address, Esc and browser Back close it without leaving the site or moving the page, a
-              floating card or drawer closes on a click outside it; inline videos are not thumbnail-sized
+              floating card or drawer closes on a click outside it; small films open a window-sized player
   map         the map covers the window under the nav bar, nothing sits between nav and map, the panel floats over
               the map (never beside it) and is at most 400 px wide, DOM markers do not sit on each other; on the
               phone the map fills the screen and the detail is a bottom sheet; at 390×844 with a finger the sheet's grab
@@ -28,6 +28,7 @@ import http.server
 import json
 import sys
 import threading
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -45,7 +46,7 @@ SOUND = r"""() => [...document.querySelectorAll('video,audio')].filter(m => !m.p
 FIND_MAP = r"""(sel) => {
   const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     return r.width >= 200 && r.height >= 160 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
-  let c = sel ? [...document.querySelectorAll(sel)] : [...document.querySelectorAll('[data-k-map],.maplibregl-map,.mapboxgl-map,.leaflet-container')];
+  let c = sel ? [...document.querySelectorAll(sel)] : [...document.querySelectorAll('.k-map,[data-k-map],.maplibregl-map,.mapboxgl-map,.leaflet-container')];
   c = c.filter(vis);
   if (!c.length && !sel) c = [...document.querySelectorAll('[id*=map i],[class*=map i],[id*=atlas i],[class*=atlas i]')]
       .filter(e => vis(e) && e.querySelector('canvas,svg'));
@@ -94,6 +95,33 @@ MARKERS = r"""() => {
   return { markers: m.length, overlapping: pairs };
 }"""
 
+LIT = r"""id => {
+  const map = document.querySelector('[data-page-check=map]');
+  if (!map) return null;
+  const visible = e => {
+    if (e.closest('a,button,[role=button]') && !e.closest('[data-k-item],[data-id],[class*=marker],[class*=pin],[class*=cluster]') && e.id !== id) return false;
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.width && r.height && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight &&
+      s.visibility !== 'hidden' && +s.opacity > 0 && !e.closest('[data-k-detail],[data-k-view-touch],header,nav,[role=toolbar],.k-map__controls,' +
+        '.leaflet-control,.maplibregl-ctrl,.mapboxgl-ctrl,.leaflet-popup,.maplibregl-popup,.mapboxgl-popup');
+  };
+  const marks = [...map.querySelectorAll('.maplibregl-marker,.mapboxgl-marker,.leaflet-marker-icon,[data-k-item],[data-on],[aria-current],[data-id],.marker,.pin,[class*="-pin"]')].filter(visible);
+  const lit = marks.filter(e => {
+    const key = e.dataset.kItem || e.dataset.id, on = e.getAttribute('data-on'), cur = e.getAttribute('aria-current');
+    if (key && id && key !== id) return false;
+    if (on !== null || cur !== null) return (on !== null && on !== 'false' && on !== '0') || !!(cur && cur !== 'false');
+    return (id && (key === id || e.id === id)) || e.matches('.is-sel,.has-sel,.sel-pin,.selected,.is-selected,.highlighted,.is-current');
+  });
+  if (!lit.length && !marks.length && (map.matches('canvas') || map.querySelector('canvas'))) return null;
+  return lit.filter(e => !lit.some(other => other !== e && other.contains(e))).length;
+}"""
+
+PANEL_VISIBLE = r"""() => [...document.querySelectorAll('[data-k-detail=panel]')].some(e => {
+  const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return r.width > 4 && r.height > 4 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight &&
+         s.visibility !== 'hidden' && +s.opacity > 0;
+})"""
+
 OPENER = r"""(sel) => {
   const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && s.visibility !== 'hidden' && s.display !== 'none'; };
@@ -104,7 +132,8 @@ OPENER = r"""(sel) => {
   if (!c.length) return null;
   const rows = c.filter(e => !e.closest('[data-page-check=map]') || e.closest('[data-k-detail]'));   // a list row before a marker
   const e = rows[0] || c[0], r = e.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: e.getAttribute('data-k-item') || e.getAttribute('data-k-open') || '' };
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: e.getAttribute('data-k-item') || e.getAttribute('data-k-open') || '',
+           row: !!rows.length, item: e.dataset.kItem, index: [...document.querySelectorAll(sel || '[data-k-item],[data-k-open]')].indexOf(e) };
 }"""
 
 STATE = r"""(detailSel) => {
@@ -119,12 +148,19 @@ STATE = r"""(detailSel) => {
   return Object.assign(base, { open: false, known: !!(detailSel || document.querySelector('[data-k-detail],.k-drawer')) });
 }"""
 
-EMPTY = r"""(detailSel) => {
+EMPTY = r"""([detailSel, mapOnly]) => {
   const surf = document.querySelector('[data-k-item-open]') || document.querySelector(".k-drawer[data-open='true']") || (detailSel && document.querySelector(detailSel));
   const pts = [[.12, .5], [.3, .85], [.08, .88], [.5, .12], [.2, .2], [.45, .6]];
+  if (mapOnly) for (const x of [.1,.25,.4,.55,.65]) for (const y of [.18,.35,.55,.7,.81]) pts.push([x,y]);
   for (const [fx, fy] of pts) {
     const x = Math.round(innerWidth * fx), y = Math.round(innerHeight * fy), t = document.elementFromPoint(x, y);
     if (!t || (surf && surf.contains(t))) continue;
+    if (mapOnly && (!t.closest('[data-page-check=map]') ||
+        t.closest('[data-k-view-touch],[role=button],[role=toolbar],.marker,.pin,.popup,.k-map__controls,.maplibregl-ctrl,.mapboxgl-ctrl,.leaflet-control,.mapboxgl-marker,.leaflet-popup,.mapboxgl-popup,.maplibregl-popup,header,nav'))) continue;
+    if (mapOnly && !t.matches('[data-page-check=map],.leaflet-container,.maplibregl-map,.mapboxgl-map,canvas,svg,.leaflet-tile,.leaflet-pane,.maplibregl-canvas-container,.mapboxgl-canvas-container')) {
+      const r = t.getBoundingClientRect();
+      if (!t.matches('svg rect,svg image') || r.width < 128 || r.height < 128) continue;
+    }
     if (t.closest('[data-k-item],[data-k-open],[data-k-play],a,button,input,select,textarea,.maplibregl-marker,.leaflet-marker-icon,.leaflet-interactive')) continue;
     return { x, y };
   }
@@ -132,12 +168,59 @@ EMPTY = r"""(detailSel) => {
 }"""
 
 VIDEO = r"""() => {
-  const v = [...document.querySelectorAll('video')].map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-    return { w: r.width, h: r.height, left: r.left, top: r.top, playing: !e.paused && !e.ended, t: e.currentTime, muted: e.muted,
-             shown: r.width > 40 && r.height > 30 && s.visibility !== 'hidden' && s.display !== 'none' && r.bottom > 0 && r.top < innerHeight,
-             inPlayer: !!e.closest('[data-k-detail=player]'), bg: e.muted && e.loop && !e.controls }; }).filter(v => v.shown);
+  const v = [...document.querySelectorAll('video')].map((e,i) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return { i, w: r.width, h: r.height, left: r.left, top: r.top, playing: !e.paused && !e.ended, t: e.currentTime, muted: e.muted,
+             shown: r.width > 40 && r.height > 30 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0 &&
+                    r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight,
+             inPlayer: !!e.closest('[data-k-detail=player],.k-theater,:fullscreen'), bg: e.muted && e.loop }; }).filter(v => v.shown);
   v.sort((a, b) => (b.playing - a.playing) || (b.w * b.h - a.w * a.h));
   return { videos: v, vw: innerWidth, vh: innerHeight, scrollY: scrollY };
+}"""
+
+FILM_TARGETS = r"""(elements, [detail, selector, posters]) => {
+  const surface = document.querySelector('[data-k-item-open],.k-drawer[data-open=true]') ||
+                  (selector && document.querySelector(selector));
+  const videos = [...document.querySelectorAll('video')], targets = new Map();
+  for (const [i,e] of elements.entries()) {
+    if (detail ? !surface?.contains(e) : e.closest('[data-k-item-open],.k-drawer,[data-k-detail=player],.k-theater')) continue;
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (!r.width || !r.height || s.visibility === 'hidden' || +s.opacity === 0) continue;
+    if (e.tagName !== 'VIDEO') {
+      if (posters && !targets.has(i)) targets.set(i, {i});
+      continue;
+    }
+    if ((e.muted && (e.loop || (!e.controls && e.autoplay))) || r.width < 40 || r.height < 30) continue;
+    // Full-column instruction clips may stay in the text. A drawer is never a text column.
+    const column = e.closest('article,main,[role=main],.k-prose');
+    const width = Math.min(640, innerWidth - 32, column?.clientWidth || Infinity);
+    if (!detail && r.width >= width * .95) continue;
+    // Only a control covering the preview can stand in for pressing the video itself.
+    const control = e.closest('[data-k-play]') || [...e.parentElement.children].find(b => {
+      if (!b.matches('[data-k-play]')) return false;
+      const q = b.getBoundingClientRect();
+      return q.width && q.height && q.left <= r.x + r.width/2 && q.right >= r.x + r.width/2 &&
+             q.top <= r.y + r.height/2 && q.bottom >= r.y + r.height/2;
+    });
+    const target = control && control.getClientRects().length ? elements.indexOf(control) : i;
+    targets.set(target, {i:target, video:videos.indexOf(e), controls:e.controls, playing:!e.paused && !e.ended});
+  }
+  const all = [...targets.values()];
+  return detail ? all : all.filter(t => t.video !== undefined).concat(all.filter(t => t.video === undefined).slice(0,1));
+}"""
+
+NEXT_ITEM = r"""(els, tried) => {
+  // Markers may be rebuilt on zoom. A data-k-open names a shared drawer, not the item.
+  let best = null;
+  for (const [index,e] of els.entries()) {
+    const item = e.dataset.kItem;
+    if (tried.some(t => item ? item === t.item : index === t.index) || !e.getClientRects().length) continue;
+    const row = !e.closest('[data-page-check=map]') || !!e.closest('[data-k-detail]');
+    const film = e.querySelector('video,[data-k-play]') || /film|video|movie|播放|影片|视频|▶/i.test(e.outerHTML.slice(0,400));
+    const score = (film ? 2 : 0) + (row ? 1 : 0);
+    if (!best || score > best.score) best = {index, item, score};
+    if (score === 3) break;
+  }
+  return best;
 }"""
 
 PLAYER = r"""(sel) => {
@@ -248,6 +331,80 @@ def tap(page, view, x, y):
         page.mouse.up()
 
 
+def fills_window(video, window):
+    return video["w"] >= window["vw"] * .98 or video["h"] >= window["vh"] * .98
+
+
+def probe_films(page, view, a, rep, out, where, deadline, posters=True):
+    """Press the preview, then measure its own video or the player that replaced it."""
+    from playwright.sync_api import TimeoutError
+    controls = page.locator("video,[data-k-play]")
+    targets = controls.evaluate_all(FILM_TARGETS, [where != "page", a.detail, posters])
+    measured = False
+    for target in targets:
+        if time.monotonic() >= deadline:
+            break
+        control = controls.nth(target["i"])
+        y = page.evaluate("scrollY")
+        before = page.evaluate(VIDEO)
+        try:
+            (control.tap if view == "phone" else control.click)(timeout=750)
+        except TimeoutError:
+            rep.note(f"{view}: could not press a film in {where}")
+            continue
+        page.wait_for_timeout(400)
+        result = page.evaluate(VIDEO)
+        previous = {v["i"] for v in before["videos"] if v["playing"]}
+        choices = [v for v in result["videos"] if not v["bg"] and
+                   (v["inPlayer"] or v["i"] == target.get("video") or (v["playing"] and v["i"] not in previous))]
+        if choices:
+            top = next((v for v in choices if v["inPlayer"]), choices[0])
+            if top["playing"] or top["inPlayer"] or target.get("controls") or target.get("playing"):
+                measured = True
+                w, h = round(top["w"]), round(top["h"])
+                out.setdefault("videos", []).append({"where": where, "w": w, "h": h})
+                if not fills_window(top, result):
+                    rep.fail("video-small", f"{view}: pressing play in {where} leaves a {w}×{h} film in a {result['vw']}×{result['vh']} window",
+                             "use a poster or preview with data-k-play and open K.theater full-window (film.md)")
+                if top["inPlayer"] or fills_window(top, result):
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(250)
+                elif top["playing"]:
+                    page.locator("video").nth(top["i"]).evaluate("v => v.pause()", timeout=500)
+        if page.evaluate("scrollY") != y:
+            page.evaluate("y => scrollTo(0,y)", y)
+    return measured
+
+
+def sample_details(page, view, a, rep, out, first):
+    """Try up to four more rows, preferring film labels, without disturbing history checks."""
+    from playwright.sync_api import TimeoutError
+    deadline = time.monotonic() + 4.5
+    rows = page.locator(a.open or "[data-k-item],[data-k-open]")
+    if page.evaluate(STATE, a.detail)["open"]:
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+    tried = [first]
+    while len(tried) < 5 and time.monotonic() < deadline:
+        candidate = rows.evaluate_all(NEXT_ITEM, tried)
+        if not candidate:
+            break
+        tried.append(candidate)
+        row = rows.nth(candidate["index"])
+        try:
+            (row.tap if view == "phone" else row.click)(timeout=500)
+        except TimeoutError:
+            continue
+        page.wait_for_timeout(350)
+        st = page.evaluate(STATE, a.detail)
+        if not st["open"]:
+            continue
+        if probe_films(page, view, a, rep, out, st.get("kind") or "detail", deadline):
+            break
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+
+
 def items(page, view, a, rep: Report, kind_of_page: str, out: dict):
     """Open an item, then close it four ways."""
     hard = rep.fail if kind_of_page == "map" else rep.warn
@@ -270,6 +427,12 @@ def items(page, view, a, rep: Report, kind_of_page: str, out: dict):
         before = page.evaluate(STATE, a.detail)
         op = page.evaluate(OPENER, a.open) or op
 
+    check_item(page, view, a, rep, kind_of_page, out, op, before, hard)
+    if not any(v["where"] != "page" for v in out.get("videos", [])) and same_page(page.url, before["href"]):
+        sample_details(page, view, a, rep, out, op)
+
+
+def check_item(page, view, a, rep, kind_of_page, out, op, before, hard):
     def opened(st):
         return st["open"] if st["known"] else st["href"] != before["href"]
 
@@ -281,6 +444,18 @@ def items(page, view, a, rep: Report, kind_of_page: str, out: dict):
         rep.note(f"{view}: clicking the first opener ({op['id'] or 'unnamed'}) opened nothing that could be seen; item checks skipped")
         return
     out["detail"] = st.get("kind") or "unmarked"
+    if kind_of_page == "map" and view == "desktop" and op["row"]:
+        lit = page.evaluate(LIT, op["id"])
+        if not lit:
+            page.wait_for_timeout(400)
+            lit = page.evaluate(LIT, op["id"])
+        out["lit"] = lit
+        if lit is None:
+            rep.note("desktop: canvas selection cannot be verified from DOM markers")
+        elif not lit:
+            rep.fail("map-lit", f"desktop: opening list item {op['id']} left no selected marker on the map",
+                     "light its pin or containing cluster at every zoom and mark it data-on or aria-current")
+    probe_films(page, view, a, rep, out, out["detail"], time.monotonic() + 4.5)
     if abs(st["scrollY"] - before["scrollY"]) > 1:
         rep.fail("jump", f"{view}: opening an item moved the page by {round(st['scrollY'] - before['scrollY'])} px", "never scroll on a click: no scrollIntoView, no hash navigation; write the address with history.pushState (K.detail does)")
     if st["href"] == before["href"]:
@@ -337,18 +512,25 @@ def items(page, view, a, rep: Report, kind_of_page: str, out: dict):
         if st.get("open") and not kind:
             rep.note('the open surface carries no data-k-detail, so the click-outside rule could not be chosen; mark it card, panel or drawer')
         return
-    pt = page.evaluate(EMPTY, a.detail)
+    panel = kind == "panel" and kind_of_page == "map"
+    pt = page.evaluate(EMPTY, [a.detail, panel])
     if not pt:
         rep.note("no empty spot found for the click-outside test")
         return
     tap(page, view, pt["x"], pt["y"])
     page.wait_for_timeout(700)
-    still = page.evaluate(STATE, a.detail)["open"]
+    after = page.evaluate(STATE, a.detail)
+    still = after["open"]
+    if panel and still and after["href"].split("@")[0] != st["href"].split("@")[0]:
+        rep.note("the map click selected another region, so the empty-map click was not measured")
+        return
     out["outside"] = "stays" if still else "closes"
     if kind in ("card", "drawer") and still:
         (rep.fail if kind == "card" else rep.warn)("outside", f"a click outside the open {kind} did not close it", "a floating card or drawer closes on a click outside it (K.detail kind card/drawer; with page.js loaded the kit drawer does it too)")
-    if kind == "panel" and not still:
-        rep.note("the list panel closed on a click on empty map (types.md keeps it open; fine if the owner asked for it on this site)")
+    if panel and still:
+        rep.warn("panel-stays", "clicking empty map left the detail open", "return to the list unless outside: 'none' is intentional")
+    if panel and not page.evaluate(PANEL_VISIBLE):
+        rep.warn("panel-hidden", "clicking empty map hid the list panel", "close the detail only and show the list in the same panel")
 
 
 def check_map(page, view, a, rep: Report, out: dict):
@@ -705,7 +887,7 @@ def check_film(page, view, a, rep: Report, out: dict):
     if not top["playing"]:
         rep.note(f"{view}: the film did not start in the test browser; its size was measured paused")
     out["film"] = {"w": round(top["w"]), "h": round(top["h"]), "window": [v["vw"], v["vh"]], "share_of_width": round(100 * top["w"] / v["vw"])}
-    fills = top["w"] >= v["vw"] * 0.98 or top["h"] >= v["vh"] * 0.98
+    fills = fills_window(top, v)
     if not fills:
         rep.fail(f"{view}-film-size", f"{view}: the playing picture is {round(top['w'])}×{round(top['h'])} in a {v['vw']}×{v['vh']} window ({round(100 * top['w'] / v['vw'])}% of its width)",
                  "play in the full-window player: black ground, the frame as large as it fits (K.theater); never in a drawer, a card or a column")
@@ -805,21 +987,18 @@ def run(a) -> dict:
                     check_map(page, view, a, rep, res)
                 if kind == "film":
                     check_film(page, view, a, rep, res)
-                else:
-                    v = page.evaluate(VIDEO)
-                    small = [x for x in v["videos"] if not x["bg"] and not x["inPlayer"] and x["w"] < min(640, v["vw"] - 32) * 0.95]
-                    if small and view == "desktop":
-                        rep.warn("video-small", f"an inline video is {round(small[0]['w'])} px wide", "show a film at least as wide as the text column, and open the full-window player from it (film.md)")
-                    has_films = page.locator("[data-k-play]:visible").count()
+                has_films = kind != "film" and page.locator("[data-k-play]:visible").count()
+                probe_films(page, view, a, rep, res, "page", time.monotonic() + 4.5, posters=kind != "film")
+                if kind != "film" or page.locator("[data-k-item],[data-k-open]").count():
                     items(page, view, a, rep, kind or "", res)
-                    if has_films:
-                        # Item checks may leave a drawer or phone sheet covering the play controls.
-                        film_ctx, film_page = open_page(view, errors)
-                        if film_page:
-                            try:
-                                check_theater(film_page, view, a, rep, res)
-                            finally:
-                                film_ctx.close()
+                if has_films:
+                    # Item checks may leave a drawer or phone sheet covering the play controls.
+                    film_ctx, film_page = open_page(view, errors)
+                    if film_page:
+                        try:
+                            check_theater(film_page, view, a, rep, res)
+                        finally:
+                            film_ctx.close()
             except Exception as e:
                 reason = f"{view}: check stopped: {str(e).splitlines()[0][:160]}"
                 if kind == "film" or "film_checks" in res:

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="page-type" content="report"><title>Film in report</title></head>
+<body><article style="max-width:640px">
+<video width="360" controls playsinline src="/film/media/film-1.mp4"></video>
+<audio controls></audio><canvas width="180"></canvas>
+</article>
+<script src="https://tiles.falconshire.com/kit/page.js"></script>
+<script>
+const clip = document.querySelector("video");
+if (location.search === "?film") {
+  document.querySelector('[name="page-type"]').content = "film";
+  document.querySelector("article").replaceChildren(clip);
+  clip.insertAdjacentHTML("afterend", '<button data-k-play="main" data-src="/film/media/film-1.mp4">Play main film</button>');
+  K.theater();
+}
+if (location.search === "?tutorial") clip.style.width = "100%";
+if (location.search === "?preview") {
+  clip.controls = false;
+  const theater = K.theater({items:{one:{src:clip.src}}});
+  clip.onclick = () => theater.open("one");
+}
+</script></body></html>

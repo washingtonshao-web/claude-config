@@ -7,6 +7,7 @@ The one mistake to avoid: a report cut into panels and shrunk to fit. A board is
 ## 1. Draw the overview first
 Write this as a comment at the top of the page before any layout, then build from it.
 - **Shape:** the system's shape in one phrase: a line, a loop, a funnel, layers, a hub with spokes. The overview is that shape, drawn large. Test: with every label removed, can you still see where it starts, where it ends and where the main path runs?
+- **Real topology:** forks, merges and loops are drawn as they are. A system straightened into one line hides what a newcomer most needs (which work skips which stage), and equal blocks strung on a line are panels again. A route that is short is drawn short; the step that actually produces the thing is on the figure.
 - **Sentence:** what a colleague should be able to say after ten seconds on the overview. It is the board's verdict line, placed with the title (conclusion first, as on any report).
 - **Zones:** 5 to 7, each one stage or part of the system. More than that is a second board.
 - **What the overview shows, and nothing else:** the title and verdict, the trunk (the main path), each zone's number, its title (what happens there, as a finding) and one key number, a start mark and an end mark.
@@ -33,6 +34,7 @@ This is the same rule as my other pages: the first screen is one picture, not a 
 - **Each zone takes the form of its content:** a decision is a tree, waiting is a timeline, a retry is a loop, a comparison is two bars, a lookup is a table. Six zones that all look alike mean the forms were not chosen.
 - **Arrows:** one direction each, right angles with rounded elbows, as few crossings as possible, and a label wherever the relation is not obvious ("排队", "直接取回"), never "uses". Connector craft follows the diagram-design skill.
 - **Two readers, one board:** the overview and the zone level use plain words a newcomer knows; every term is in the legend. The expert's facts (protocol, port, setting name, limit, the function that decides) live at the detail level and in cards, so neither reader wades through the other's text.
+- **The board and its cards agree:** a rule stated large on the board is the card's rule in fewer words, with its scope ("new films", "cloud jobs", "this test clip"). A flat claim on the board that its own card qualifies is the commonest error a reviewer finds; read every board line against its card before review.
 - **Legend:** fixed to the window behind one button, never floating on the board. It lists every line style, shape and tint in use, and the terms.
 - **Look:** a work system takes the report look (editorial palette, system sans, light only). A board made to enjoy takes a world from its subject (`showcase.md`); the levels, sizes and budget stay the same.
 

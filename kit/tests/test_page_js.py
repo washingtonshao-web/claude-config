@@ -11,8 +11,7 @@ from playwright.sync_api import sync_playwright
 
 KIT = Path(__file__).resolve().parents[1]
 PAGE_JS = Path(sys.argv[1] if len(sys.argv) > 1 else KIT / "page.js").read_text(encoding="utf-8")
-_temp = next((d for d in (Path(r"E:\AI\Claude\temp"), Path(r"D:\AI\Claude\temp")) if d.is_dir()), None)
-ROOT = Path(tempfile.mkdtemp(prefix="kit-page-test-", dir=str(_temp) if _temp else None))
+ROOT = Path(tempfile.mkdtemp(prefix="kit-page-test-"))
 shutil.copytree(Path(__file__).resolve().parent / "fx", ROOT / "fx")
 for name in ("map", "film"):
     (ROOT / name).mkdir()
@@ -22,8 +21,8 @@ for page in (ROOT / "fx" / "drawer.html", ROOT / "map" / "index.html", ROOT / "f
 (ROOT / "film" / "media").mkdir()
 for i in (1, 2, 3):   # six-second clips with a tone; the browser runs muted
     mp4 = ROOT / "film" / "media" / f"film-{i}.mp4"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24:duration=6", "-f", "lavfi",
-                    "-i", f"sine=frequency={300 + i * 100}:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(mp4)], check=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=12:duration=6", "-f", "lavfi",
+                    "-i", f"sine=frequency={300 + i * 100}:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "32k", "-shortest", str(mp4)], check=True)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "2", "-i", str(mp4), "-frames:v", "1", str(mp4.with_suffix(".webp"))], check=True)
 bad = []
 
@@ -139,15 +138,47 @@ with sync_playwright() as p:
     ok("drawer: a click outside closes it", not pg.evaluate(is_open))
     c.close()
 
-    # ---- 3. map starter, desktop ----
+    # ---- 3. list panel, DOM markers and canvas regions ----
+    c = ctx_for(br); pg = c.new_page()
+    pg.goto(BASE + "/fx/panel.html")
+    h0 = pg.evaluate("history.length")
+    pg.click("#row")
+    for sel in (".marker[data-k-item=a]", "#zoom", "header", "a", ".leaflet-popup"):
+        pg.click(sel); pg.wait_for_timeout(100)
+        ok("panel: keeps selection on " + sel, pg.evaluate("ctl.current") == "a")
+    click_at(pg, 60, 90); pg.wait_for_timeout(150)
+    ok("panel: same canvas region keeps selection", pg.evaluate("ctl.current") == "a")
+    pg.mouse.move(260, 90); pg.mouse.down(); pg.mouse.move(220, 90); pg.mouse.up(); pg.wait_for_timeout(150)
+    ok("panel: drag keeps selection", pg.evaluate("ctl.current") == "a")
+    pg.click(".marker[data-k-item=b]"); pg.wait_for_timeout(150)
+    ok("panel: another marker switches in one entry", pg.evaluate("ctl.current") == "b" and pg.evaluate("history.length") == h0 + 1)
+    click_at(pg, 260, 90); pg.wait_for_timeout(300)
+    ok("panel: empty canvas restores list and focus", pg.is_visible("#row") and pg.evaluate("document.activeElement.id") == "row")
+    pg.go_forward(); pg.wait_for_timeout(250)
+    ok("panel: Forward restores switched item", pg.evaluate("ctl.current") == "b")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(250)
+    ok("panel: Esc restores list", pg.is_visible("#row"))
+    pg.click("#row"); pg.go_back(); pg.wait_for_timeout(250)
+    ok("panel: Back restores list", pg.is_visible("#row") and "/fx/panel.html" in pg.url)
+    pg.goto(BASE + "/fx/panel.html?stay"); pg.click("#row")
+    click_at(pg, 260, 90); pg.wait_for_timeout(250)
+    ok("panel: outside none opts out", pg.evaluate("ctl.current") == "a")
+    c.close()
+
+    # ---- map starter, desktop ----
     c = ctx_for(br); pg = c.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(BASE + "/map/index.html", wait_until="networkidle"); pg.wait_for_timeout(1500)
     ok("map: the address is untouched on load", pg.evaluate("location.hash") == "")
     pg.click("#list [data-k-item=nanjing]"); pg.wait_for_timeout(600)
     ok("map: a row opens the detail in the panel", pg.evaluate("location.hash") == "#nanjing" and pg.is_visible("#detail") and not pg.is_visible("#list"))
+    pg.evaluate("map.jumpTo({zoom:3})"); pg.wait_for_timeout(800)
+    ok("map: selected cluster is lit", pg.locator(".mp-cluster[data-on=true]").count() == 1)
+    pg.evaluate("map.jumpTo({zoom:8})"); pg.wait_for_timeout(800)
+    ok("map: selection follows zoom to pin", pg.locator("#map [data-k-item=nanjing][data-on=true]").count() == 1)
     click_at(pg, 200, 760); pg.wait_for_timeout(700)
-    ok("map: a click on empty map leaves the panel's detail", pg.is_visible("#detail"))
+    ok("map: empty map restores list and clears highlight", pg.is_visible("#list") and not pg.locator("#map [data-on]").count())
+    pg.click("#list [data-k-item=nanjing]"); pg.wait_for_timeout(600)
     pg.mouse.move(500, 450); pg.mouse.wheel(0, -300); pg.wait_for_timeout(1200)
     h = pg.evaluate("location.hash")
     ok("map: the view joins the address after a zoom", h.startswith("#nanjing@") and h.count("/") == 2, h)
@@ -232,7 +263,50 @@ with sync_playwright() as p:
     ok("film: the back arrow closes", not pg.is_visible(".k-theater"))
     ok("film: no page errors", not errs, "; ".join(errs))
     c.close()
+    # ---- measured rules, in the same browser with the same test media ----
+    scripts = KIT.parent / "skills" / "shared" / "design" / "scripts"
+    if (scripts / "page_check.py").exists():
+        sys.path.insert(0, str(scripts))
+        import page_check as pc
+        from types import SimpleNamespace
+        args = SimpleNamespace(open=None, detail=None, map=None)
+        for view in ("desktop", "phone"):
+            c = ctx_for(br, phone=view == "phone"); pg = c.new_page()
+            cases = [("film-drawer.html", True), ("film-drawer.html?poster", False), ("film-drawer.html?loop", False),
+                     ("film-report.html", True), ("film-report.html?preview", False), ("film-report.html?tutorial", False)]
+            for path, small in cases:
+                pg.goto(BASE + "/fx/" + path)
+                rep, out = pc.Report(), {}
+                pc.probe_films(pg, view, args, rep, out, "page", pc.time.monotonic() + 4.5)
+                pc.items(pg, view, args, rep, pg.evaluate(pc.META)["type"], out)
+                videos = out.get("videos", [])
+                valid = [f["id"] for f in rep.fails] == (["video-small"] if small else [])
+                if small:
+                    valid &= bool(videos and videos[0]["w"] == 360)
+                elif path.endswith(("poster", "preview")):
+                    valid &= bool(videos and videos[0]["w"] == pg.viewport_size["width"])
+                ok("checker: " + view + " " + path, valid, (out, rep.fails, rep.notes))
+            if view == "desktop":
+                for mode, fail, warn in [("", [], []), ("dark", ["map-lit"], []), ("canvas", [], []),
+                                         ("stay", [], ["panel-stays"]), ("hide", [], ["panel-hidden"])]:
+                    pg.goto(BASE + "/fx/panel.html?" + mode)
+                    rep, out = pc.Report(), {}
+                    pc.check_map(pg, view, args, rep, out)
+                    pc.items(pg, view, args, rep, "map", out)
+                    valid = [f["id"] for f in rep.fails] == fail and [w["id"] for w in rep.warns] == warn
+                    valid &= any("canvas" in n for n in rep.notes) if mode == "canvas" else "lit" in out
+                    ok("checker: map " + (mode or "lit"), valid, (out, rep.fails, rep.warns, rep.notes))
+            c.close()
     br.close()
+
+if (scripts / "page_check.py").exists():
+    # Exercise the type dispatch too. A large main film must not mask its tiny neighbour.
+    for path in ("film-report.html?film", "film-drawer.html?markers"):
+        args = SimpleNamespace(target=BASE + "/fx/" + path, open=None, detail=None, map=None, views="desktop",
+                               page_js=sys.argv[1] if len(sys.argv) > 1 else KIT / "page.js", storage=[], login=False,
+                               wait=150, click=[], type=None, shots=None)
+        result = pc.run(args)
+        ok("checker: " + path, [f["id"] for f in result["fails"]] == ["video-small"], result)
 
 srv.shutdown()
 shutil.rmtree(ROOT, ignore_errors=True)

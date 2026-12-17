@@ -2,7 +2,7 @@
    so a fix reaches every site (rules: design skill types.md, maps.md, film.md; calls: kit-reference.md).
 
    K.detail   one contract for anything that opens an item: the address names it, Esc and browser Back close it,
-              a click outside closes a card or drawer, drops a phone sheet, and leaves a list panel or a player alone
+              a click outside closes a card or drawer or drops a phone sheet; empty map returns a panel to its list
    K.view     a Leaflet or MapLibre map's view in the address (#item@zoom/lat/lng)
    K.sheet    phone bottom sheet with three rests (peek, half, full); a tap or pan on the map drops it to the peek
    K.theater  full-window film player
@@ -12,7 +12,7 @@
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.1.10" };
+  K.page = { version: "1.2.0" };
 
   var ctrls = [], stack = [];
 
@@ -90,7 +90,7 @@
   }
 
   /* ---------- K.detail ---------- */
-  var OUTSIDE = { card: "close", drawer: "close", sheet: "collapse", panel: "none", player: "none" };
+  var OUTSIDE = { card: "close", drawer: "close", sheet: "collapse", panel: "map", player: "none" };
   K.detail = function (o) {
     o = o || {};
     var el = typeof o.el === "string" ? document.querySelector(o.el) : o.el;
@@ -131,7 +131,10 @@
     c.open = function (id, opts) {
       id = String(id);
       if (closing) { pending = { id: id, opts: opts }; return; }
-      if (c.current === id) return;
+      if (c.current === id) {
+        if (kind() === "panel") c._gen++;   // a canvas hit on the selected region is not empty map
+        return;
+      }
       var switching = c.current != null;
       if (!switching) from = (opts && opts.from) || document.activeElement;
       if (!show(id, false)) return;
@@ -188,6 +191,20 @@
     window.kit.openDrawer = function (id) { drawerGen++; return open.apply(this, arguments); };
   }
   function openDrawer() { return document.querySelector(".k-drawer[data-open='true']"); }
+  function mapGround(t) {
+    if (!t || !t.closest || t.closest(CONTROL + ",a,header,nav,[data-k-item],[data-k-open],[data-k-play],[data-k-view-touch]," +
+        ".k-map__controls,[role=toolbar],.marker,.pin,.popup,.maplibregl-ctrl,.mapboxgl-ctrl,.leaflet-control,.maplibregl-marker,.mapboxgl-marker," +
+        ".leaflet-marker-icon,.leaflet-interactive,.maplibregl-popup,.mapboxgl-popup,.leaflet-popup")) return null;
+    var map = t.closest(".k-map," + MAPSEL);
+    if (!map) return null;
+    if (t === map || t.matches("canvas,svg,.leaflet-tile,.leaflet-pane,.maplibregl-canvas-container,.mapboxgl-canvas-container")) return map;
+    // SVG maps may put a sea rectangle or raster tiles under the selectable regions.
+    if (t.matches("svg rect,svg image")) {
+      var r = t.getBoundingClientRect();
+      if (r.width >= 128 && r.height >= 128) return map;
+    }
+    return null;
+  }
   function afterClick(fn, touch) {
     var done = false;
     function run() { if (done) return; done = true; document.removeEventListener("click", onClick, true); fn(); }
@@ -205,6 +222,11 @@
              gens: stack.map(function (c) { return [c, c._gen]; }) };
   }, true);
   document.addEventListener("pointercancel", function () { down = null; }, true);
+  document.addEventListener("pointermove", function (e) {
+    if (!down) return;
+    var lim = down.touch ? 10 : 3;
+    if (Math.abs(e.clientX - down.x) > lim || Math.abs(e.clientY - down.y) > lim) down.dragged = true;
+  }, true);
   document.addEventListener("pointerup", function (e) {
     var d = down; down = null;
     if (!d || e.button > 0) return;
@@ -217,6 +239,10 @@
       var c = pair[0], gen = pair[1], how = c.outside();
       if (c !== topc || how === "none" || c.current == null) return;
       if (inside(c.el, d.t, c.inside) || inside(c.el, up, c.inside)) return;
+      if (how === "map") {
+        var ground = mapGround(up);
+        if (d.dragged || !ground || ground !== mapGround(d.t)) return;
+      }
       afterClick(function () {
         if (c.current == null || c._gen !== gen || c.guarded()) return;   // the click opened something else, or the card is in use
         if (how === "collapse") { c.collapse(); return; }

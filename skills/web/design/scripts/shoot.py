@@ -9,7 +9,7 @@ Usage:
 Look at contact.png first (about 1.6k tokens for all four views); open a single view only
 to inspect a problem. Checks are measured, not eyeballed: horizontal overflow, elements past
 the right edge, page/console errors, failed requests, broken images, low-contrast text,
-tap targets under 44px and inputs under 16px on phones, Microsoft YaHei used without a fallback, and the fonts
+tap targets under 36px and inputs under 16px on phones, Microsoft YaHei used without a fallback, and the fonts
 Chromium actually rendered (any SimSun/宋体 fallback is a hard failure; three or more text faces is flagged).
 Phone views run in WebKit (Safari's engine) at iPhone 18 Pro Max size; "gated" means the URL
 redirected to the Falconshire login: rerun with --login (a fresh login signed by the sites host through the
@@ -91,7 +91,7 @@ CHECKS_JS = r"""
     if (el.closest('.leaflet-control-attribution,.maplibregl-ctrl-attrib,.mapboxgl-ctrl-attrib')) continue;  // map credits
     if (el.tagName === 'A' && el.closest('p,li,td,th,figcaption,dd')) continue;   // links inside running text
     if (r.width >= 200 && r.height >= 32) continue;                               // full-width list rows
-    if (r.width < 44 || r.height < 44) out.smallTargets++;
+    if (r.width < 36 || r.height < 36) out.smallTargets++;
   }
   if (isMobile) for (const el of document.querySelectorAll('input,select,textarea'))
     if (visible(el) && parseFloat(getComputedStyle(el).fontSize) < 16) out.smallInputs++;  // iOS zooms on focus

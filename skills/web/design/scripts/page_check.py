@@ -112,7 +112,10 @@ LIT = r"""id => {
     if (on !== null || cur !== null) return (on !== null && on !== 'false' && on !== '0') || !!(cur && cur !== 'false');
     return (id && (key === id || e.id === id)) || e.matches('.is-sel,.has-sel,.sel-pin,.selected,.is-selected,.highlighted,.is-current');
   });
-  if (!lit.length && !marks.length && (map.matches('canvas') || map.querySelector('canvas'))) return null;
+  const lib = '.maplibregl-map,.mapboxgl-map,.leaflet-container';
+  // a 3D scene shows the choice in the picture: no mark of this id, and no map library that would cluster it
+  const scene = !map.closest(lib) && !map.querySelector(lib) && !marks.some(e => e.dataset.kItem === id || e.dataset.id === id);
+  if (!lit.length && (!marks.length || scene) && (map.matches('canvas') || map.querySelector('canvas'))) return null;
   return lit.filter(e => !lit.some(other => other !== e && other.contains(e))).length;
 }"""
 
@@ -132,7 +135,7 @@ OPENER = r"""(sel) => {
   if (!c.length) return null;
   const rows = c.filter(e => !e.closest('[data-page-check=map]') || e.closest('[data-k-detail]'));   // a list row before a marker
   const e = rows[0] || c[0], r = e.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: e.getAttribute('data-k-item') || e.getAttribute('data-k-open') || '',
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: r.bottom, id: e.getAttribute('data-k-item') || e.getAttribute('data-k-open') || '',
            row: !!rows.length, item: e.dataset.kItem, index: [...document.querySelectorAll(sel || '[data-k-item],[data-k-open]')].indexOf(e) };
 }"""
 
@@ -450,13 +453,21 @@ def check_item(page, view, a, rep, kind_of_page, out, op, before, hard):
             page.wait_for_timeout(400)
             lit = page.evaluate(LIT, op["id"])
         out["lit"] = lit
-        if lit is None:
+        shown = page.evaluate("() => document.querySelector('[data-k-item-open]')?.getAttribute('data-k-item-open')")
+        if not lit and shown and op["id"] and shown != op["id"]:
+            rep.note(f"desktop: {op['id']} opened {shown}, which has no marker of its own; the lit marker was not measured")
+        elif lit is None:
             rep.note("desktop: canvas selection cannot be verified from DOM markers")
         elif not lit:
             rep.fail("map-lit", f"desktop: opening list item {op['id']} left no selected marker on the map",
                      "light its pin or containing cluster at every zoom and mark it data-on or aria-current")
     probe_films(page, view, a, rep, out, out["detail"], time.monotonic() + 4.5)
-    if abs(st["scrollY"] - before["scrollY"]) > 1:
+    moved = st["scrollY"] - before["scrollY"]
+    sheet_top = (st.get("rect") or {}).get("top", 0)
+    reveal = view == "phone" and 0 < moved < st["vh"] / 2 and op.get("bottom", 0) > sheet_top >= op.get("bottom", 0) - moved
+    if reveal:
+        rep.note(f"phone: the page moved {round(moved)} px so the sheet does not cover the tapped item")
+    elif abs(moved) > 1:
         rep.fail("jump", f"{view}: opening an item moved the page by {round(st['scrollY'] - before['scrollY'])} px", "never scroll on a click: no scrollIntoView, no hash navigation; write the address with history.pushState (K.detail does)")
     if st["href"] == before["href"]:
         hard("address", f"{view}: opening an item did not change the address", "name the open item in the URL (#id): K.detail from the hosted page.js writes it and keeps Back inside the site")
@@ -763,6 +774,15 @@ def check_theater(page, view, a, rep: Report, out: dict):
 
     def native(button):
         start(first)
+        page.wait_for_function("() => { const v = document.querySelector('.k-theater video'); return v.readyState >= 2 && v.currentTime > 0; }", timeout=8000)
+        # Chrome reports decoded audio only once some has played
+        page.wait_for_timeout(600)
+        skip = ("the site draws its own film controls" if not video.evaluate("v => v.controls") else
+                "the film has no sound" if button == "mute" and not video.evaluate("v => v.webkitAudioDecodedByteCount") else None)
+        if skip:
+            rep.note(f"{view}: native {button} button not tested, {skip}")
+            close(page)
+            return "skipped"
         page.wait_for_function("""() => {
             const v = document.querySelector('.k-theater video');
             return v.controls && v.readyState >= 2 && v.currentTime > 0;
@@ -950,7 +970,9 @@ def run(a) -> dict:
                 page.goto(url, wait_until="networkidle", timeout=45000)
             except Exception as e:
                 if "Timeout" not in str(e):
-                    raise
+                    rep.fail("load", f"the page does not load: {str(e).splitlines()[0][:140]}", "publish the file, or remove the links to it")
+                    ctx.close()
+                    return None, None
                 rep.note(f"{view}: network never went idle in 45 s; measured anyway")
             if "/_falcon-auth/" in page.url:
                 out["gated"] = True

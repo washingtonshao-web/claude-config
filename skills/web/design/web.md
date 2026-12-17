@@ -24,7 +24,7 @@ Every page is one of the nine types in `types.md` (or `free`, with a reason), wr
 ## Typography and layout
 - Body 16px on phones and 17px on desktop, line-height 1.75, prose width `--k-measure` (≈40 Chinese characters).
 - Text sizes come from the kit scale (`--k-fs-xs sm md lg xl 2xl 3xl 4xl`); do not invent sizes in between. Report look: the kit's one system sans stack for body, headlines (bold 700) and charts, with no web fonts. Showcase look: one display typeface for titles (`showcase.md`), body in `var(--k-font)`.
-- Reading sizes: prose at body size; tables, lists and panel rows at least `--k-fs-sm` (14px) in `--k-ink-2` or darker; `--k-fs-xs` and `--k-muted` only for sources, axis ticks and secondary meta. When a first screen is too full, take something off it; never shrink the text to make it fit.
+- Reading sizes, set generously (the owner reads wide screens, often at browser zoom below 100%, and small text was the complaint): prose at body size; card and list titles `--k-fs-xl` (21px) on desktop, `--k-fs-lg` on phones; card lines, list and panel rows and table cells `--k-fs-md` (16-17px) in `--k-ink-2` or darker; dates, tags, counts and control labels at least `--k-fs-sm` (14px); `--k-fs-xs` only for chart sources and axis ticks. When a size is in doubt, take the larger step. When a first screen is too full, take something off it; never shrink the text to make it fit.
 - Long tables: over 15 rows, show the first 10 with a "显示全部 N 行" button, so two long tables never run back to back. Every row stays in the page.
 - Desktop and phone get equal care. Desktop uses the width: side TOC, two charts side by side where they compare; phone is one column with the same order.
 

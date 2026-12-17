@@ -41,7 +41,7 @@ None fits: design it freely and say why in one sentence. On every type: a floati
 - **Colour is never the only signal**: the owner is colour-blind. Label series directly, use shapes, patterns or words as well.
 - **Fonts**: one system sans (Segoe UI / -apple-system; Microsoft YaHei UI / PingFang SC for Chinese), headlines bold 700, never 900. No Chinese serif, no web fonts in reports.
 - **Every chart**: a conclusion title, 1–2 short notes with leader lines on the points that matter, a source line (a page made to show or enjoy, not to decide, needs no source lines). Label illustrative data 示例.
-- **Phones**: works at 375–440 pt wide, no sideways scrolling, tap targets 44 px, wide tables scroll inside their box.
+- **Phones**: works at 375–440 pt wide, no sideways scrolling, tap targets 44 px for a lone control, 36 px in a packed toolbar, wide tables scroll inside their box.
 - **Contrast**: text at least 4.5:1 against its background, chart marks at least 3:1.
 - **Chinese typography**: full-width punctuation in Chinese sentences, thousands separators, dates as 2026年6月 or 2026-06, no uppercase or wide letter-spacing on Chinese.
 - **Interaction** (web pages): a chart dot, bar, map region or table row opens its detail on click; hover tips are only an extra.

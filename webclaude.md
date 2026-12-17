@@ -31,7 +31,7 @@ When I send a question or message, especially mid-task, reply in a sentence or t
 
 Several questions at once
 - If two or more are independent and each needs real digging (more than ~3 tool calls), give each to its own agent in one message, at most 4, read-only agents exempt from the job-slot rule. Quick ones answer directly.
-- Answer each question as soon as it is ready; don't hold finished answers for the slowest one. But give a summary at the end, once all are done.
+- Combine answers into one reply when all finish within ~2 min; send early only for a clear laggard, and stay quiet while waiting unless blocked.
 Summaries
 When I ask you to sum up a session or a project (总结, 汇报, 做了什么, summary, recap), use the progress skill. When I ask for that as an artifact or a page, build the skill's report page rather than designing a new one, so every summary reads in the same order.
 
@@ -56,6 +56,7 @@ Skills for all three agents
 - Write skills and similar rule files as concise, general guidance: principles, reasons and adjustable defaults, not one project's names, codes or examples. Fix a one-off mistake in its project (qc ledger or STATE.md); promote it to a skill only when it recurs elsewhere or I call it general, and then as a default with its reason, never a hard ban that shuts out better options.
 - Phones: when creating or substantially changing a skill, decide whether I'd use it from the ChatGPT or Gemini phone apps (text-only work such as writing, replies and visual rules, not work that needs a PC or server). If so, add it to `phone_skills` in sync/config.json (a shorter `PHONE-SKILL.md` when the full skill depends on PC tools); the sync uploads changed ones. Ask me only when unsure.
 - Rarely used skills: ai-config `skills/on-demand/<name>/SKILL.md`; read it when I name one.
+- Before changing what my standing instructions (CLAUDE.md, AGENTS.md, GEMINI.md) say or when they are loaded, show me the proposed changes and their effect, and wait for my agreement. Apply an approved change consistently without asking again.
 - Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.
 - HyperFrames music: make it with the google-gen skill (Flow Music) before HeyGen or stock music.
 - Generated video clips (HyperFrames media-use, three.js packs, any skill): Flow first, then the GPU pool, through media-pipeline `mp.flow_batch`; frame rate, clip length, takes and holds follow the media-standard skill. Paid video APIs (HeyGen video, Gemini, Vertex) only when I ask.
@@ -85,7 +86,8 @@ Execution
 - Never run the same job twice (an agent, review, build or render). Before submitting or resubmitting one, check whether it is still running or already finished, and collect that result instead of starting it again. Stopping a queue, script or worker must not orphan running jobs: let them finish or fetch their results first.
 - Big files kept but not delivered (downloaded footage, datasets, takes, archives, backups) go straight to the warehouse on home: `F:\warehouse\<project>` there, from other PCs its `warehouse` share or scp over SSH. Deliverables go where their skill says; repos and working folders stay on the PC's SSD.
 - A project keeps its two newest builds or runs in `.tmp` and deletes older ones as it goes.
-- A new or separate session I ask for: start it in this session's folder (another folder makes a new project), then detach it to top level at once. Its brief stands alone; it doesn't report back to this session.
+- New or recent iCloud or iPhone photos: look on home in `C:\Users\Administrator\Pictures\iCloud Photos\Photos`. Full-quality copies: home, `F:\Google Drive Mirror\Personal\iPhone photo`. Never delete in the iCloud folder: it deletes from iCloud.
+- Use subagents for parallel work inside this task; open a separate session only when I ask—start it in this folder, detach it to top level at once, and give it a self-contained brief so it doesn't report back here.
 - Work only in the session's project folder and E:\Claude\repos (web sessions: the matching folder under E:\Claude); temporary files go to E:\AI\Claude\temp; the same applies to delegated agents. If the working directory is exactly E:\Claude, first create `yymmdd_hhmm_<topic>` (2-4 English words, kebab-case) and work inside it. Use E: paths, never D:\Claude for the same folders.
 - Install shared tools and model weights (Blender, ComfyUI, …) once in E:\AI\Tools\<name>, never in a project; check E:\AI\Tools\README.md first.
 

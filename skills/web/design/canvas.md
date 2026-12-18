@@ -10,7 +10,9 @@ Write this as a comment at the top of the page before any layout, then build fro
 - **Real topology:** forks, merges and loops are drawn as they are. A system straightened into one line hides what a newcomer most needs (which work skips which stage), and equal blocks strung on a line are panels again. A route that is short is drawn short; the step that actually produces the thing is on the figure.
 - **Sentence:** what a colleague should be able to say after ten seconds on the overview. It is the board's verdict line, placed with the title (conclusion first, as on any report).
 - **Zones:** 5 to 7, each one stage or part of the system. More than that is a second board.
-- **What the overview shows, and nothing else:** the title and verdict, the trunk (the main path), each zone's number, its title (what happens there, as a finding) and one key number, a start mark and an end mark.
+- **What the overview shows:** the title and verdict, the trunk (the main path), a start mark and an end mark, and each zone as a visible territory: its number, its title (what happens there, as a finding), one key number, and its main cards.
+- **The overview shows what can be opened.** Inside each territory its 4 to 7 main nodes are drawn by name, as shapes that look pressable, in the zone's own form in miniature, with a plain way in (「放大看 ›」 and the number of cards). A click on one flies in and opens it. A zone that is only a title on a line gives the reader nowhere to click and hides that anything lies beneath: that is a diagram, not a canvas. Sentences, small numbers and secondary nodes stay hidden until the zone level.
+- **One direction.** The main path runs one way (left to right, or top to bottom on a phone). Parallel routes are lanes side by side that split once and merge once; no line runs back against the flow except a short, labelled return.
 
 This is the same rule as my other pages: the first screen is one picture, not a layout. Here the picture is the system.
 
@@ -58,6 +60,6 @@ A fitted board on a phone is a few centimetres of texture, so the phone gets its
 - The first board built this way is `curiosity-galaxy/out/gpu-pool/` in the `pages` repo. Start from its engine; move the engine into the kit when a second board is built.
 
 ## 7. Check
-- `python scripts/board_check.py <page>`: the page does not scroll, nothing under the floor at the opening view or at any zone the index flies to, at most 60 pieces of text at the overview; desktop and phone. Then `shoot.py`, `page_check.py` and `wheel_check.py --map "[data-k-board]"` as for any page (`review.md`).
+- `python scripts/board_check.py <page>`: the page does not scroll, nothing under the floor at the opening view or at any zone the index flies to, at most 90 pieces of text at the overview; desktop and phone. Then `shoot.py`, `page_check.py` and `wheel_check.py --map "[data-k-board]"` as for any page (`review.md`).
 - Look at three screenshots before anyone else does: the overview, one zone, one card. Shrink the overview to a quarter: the shape and the zone titles should still read. Fix by removing before adding; expect two to four rounds of look and fix.
 - The reviewer's first question for a canvas: from the overview alone, what does this system do, where does it start and end, and what are its parts?

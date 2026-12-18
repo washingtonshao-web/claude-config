@@ -8,7 +8,7 @@ What it checks, on desktop (1440x900) and phone (440x760):
   small    at the opening view no text is drawn under the floor (12 px with Chinese, 11 px without), measured on
            screen after every transform; text the level hides (display, visibility, opacity) is not counted
   stops    the same at every stop the index flies to (default: [data-k-zone], the zone chips)
-  busy     the opening view shows at most 60 pieces of text: an overview is a figure, not a page
+  busy     the opening view shows at most 90 pieces of text (titles, key numbers and the names of each zone's main cards): a figure, not a page
 
 The board is [data-k-board] unless --board names it. One JSON line on stdout; exit code 1 when a check fails.
 """
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 VIEWS = {"desktop": (1440, 900, 1, False), "phone": (440, 760, 2, True)}
-BUSY = 60
+BUSY = 90
 
 MEASURE = r"""
 (boardSel) => {

@@ -8,6 +8,8 @@ description: "The owner's visual design rules for anything they will look at: ch
 The short, tool-free version of the owner's design rules, for ChatGPT and Gemini. The full version, with the style kit,
 screenshot checks and publishing, runs on the owner's PCs.
 
+For Geneseeq imagery, prefer supplied originals from geneseeq-kb.
+
 ## 1. Pick the look from the purpose
 | | Report look | Showcase look |
 |---|---|---|

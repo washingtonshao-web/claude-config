@@ -87,7 +87,8 @@ Execution
 - Big files kept but not delivered (downloaded footage, datasets, takes, archives, backups) go straight to the warehouse on home: `F:\warehouse\<project>` there, from other PCs its `warehouse` share or scp over SSH. Deliverables go where their skill says; repos and working folders stay on the PC's SSD.
 - A project keeps its two newest builds or runs in `.tmp` and deletes older ones as it goes.
 - New or recent iCloud or iPhone photos: look on home in `C:\Users\Administrator\Pictures\iCloud Photos\Photos`. Full-quality copies: home, `F:\Google Drive Mirror\Personal\iPhone photo`. Never delete in the iCloud folder: it deletes from iCloud.
-- Use subagents for parallel work inside this task; open a separate session only when I ask—start it in this folder, detach it to top level at once, and give it a self-contained brief so it doesn't report back here.
+- Use subagents for parallel work inside this task; open a separate session only when I ask, in this folder.
+- When moving to a new session: start it with a self-contained brief, especially my prompts, let it run to the end (build, check, publish), wait for its report, check the result, detach it, then archive this session without asking.
 - Work only in the session's project folder and E:\Claude\repos (web sessions: the matching folder under E:\Claude); temporary files go to E:\AI\Claude\temp; the same applies to delegated agents. If the working directory is exactly E:\Claude, first create `yymmdd_hhmm_<topic>` (2-4 English words, kebab-case) and work inside it. Use E: paths, never D:\Claude for the same folders.
 - Install shared tools and model weights (Blender, ComfyUI, …) once in E:\AI\Tools\<name>, never in a project; check E:\AI\Tools\README.md first.
 

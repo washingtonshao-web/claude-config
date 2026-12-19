@@ -20,7 +20,7 @@ For Geneseeq imagery, prefer supplied originals from geneseeq-kb.
 If the reader is at work deciding something, it is a report; otherwise a showcase. What the owner says about a piece wins.
 
 ## 1b. Pick the page type (web pages)
-A web page is one of nine types; the type fixes the first screen and how details open. Say which one before designing.
+A web page is one of ten types; the type fixes the first screen and how details open. Say which one before designing.
 
 | Type | First screen | Main interaction |
 |---|---|---|
@@ -33,6 +33,7 @@ A web page is one of nine types; the type fixes the first screen and how details
 | Hub | One scene and the ways in | Choose one |
 | Slides | A 16:9 stage scaled to the window | Page through |
 | Game | The playable picture, one step from starting | Play |
+| Canvas (画布) | One board that shows a whole system: its shape, 5 to 7 zones each with its main nodes by name, one path running one way | Zoom, fly into a zone, open a node's card; the page never scrolls |
 
 None fits: design it freely and say why in one sentence. On every type: a floating card or drawer closes on a click outside it (empty map restores the panel list, a player stays open); the address names the open item, so a link opens it and Back closes it; tabs and language switches sit at the top right, one language per view; map markers never pile on each other; search only when there are more than about 30 items; a film is never shown in a small card.
 

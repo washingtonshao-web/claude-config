@@ -56,10 +56,10 @@ A fitted board on a phone is a few centimetres of texture, so the phone gets its
 - A root attribute carries the level (`data-level="overview|zone|detail"`), switched at two thresholds with a little hysteresis, and CSS decides what each level shows.
 - Lay the board out from a list of zones and nodes, not by hand-placing pixels, so adding a node does not mean redrawing its neighbours.
 - Nodes are real buttons in reading order; without JavaScript, and in print, the zones stack in that order.
-- Mark it for the checks: `data-k-board` on the board, `data-k-zone` on each control that flies to a zone, `data-k-item` on each node that opens.
+- Mark it for the checks: `data-k-board` on the board, `data-k-zone` on each control that flies to a zone, `data-zone` with the same name on that zone's territory on the board, `data-k-item` on each node that opens (a node drawn again in miniature at the overview carries the same name).
 - The first board built this way is `curiosity-galaxy/out/gpu-pool/` in the `pages` repo. Start from its engine; move the engine into the kit when a second board is built.
 
 ## 7. Check
-- `python scripts/board_check.py <page>`: the page does not scroll, nothing under the floor at the opening view or at any zone the index flies to, at most 90 pieces of text at the overview; desktop and phone. Then `shoot.py`, `page_check.py` and `wheel_check.py --map "[data-k-board]"` as for any page (`review.md`).
+- `python scripts/page_check.py <page>` runs the board's measurements with the type contract (`board_check.py`; publishing and marathon run the same): the page does not scroll, nothing under the floor at the opening view or at any zone the index flies to, at most 90 pieces of text at the overview, every zone shows at least 4 of its nodes as things to press at the desktop overview (all of them when it has fewer), a click on a zone goes into it. It warns, for the eye to judge, when a zone has no way-in label, starts behind the zone before it, or the board is fitted under 0.25. Then `shoot.py` and `wheel_check.py --map "[data-k-board]"` as for any page (`review.md`); `board_check.py <page> --shots DIR` saves a screenshot of every stop.
 - Look at three screenshots before anyone else does: the overview, one zone, one card. Shrink the overview to a quarter: the shape and the zone titles should still read. Fix by removing before adding; expect two to four rounds of look and fix.
 - The reviewer's first question for a canvas: from the overview alone, what does this system do, where does it start and end, and what are its parts?

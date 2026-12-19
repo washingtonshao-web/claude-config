@@ -930,6 +930,23 @@ def check_film(page, view, a, rep: Report, out: dict):
         rep.note(f"{view}: no .k-theater player, so the hosted player checks were skipped")
 
 
+def board_checks(a, url, state, rep: Report, out: dict):
+    """A canvas page's own measurements (board_check.py, canvas.md): run here so publishing, marathon and review get
+    them with the type contract instead of as one more command to remember."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import board_check
+        got = board_check.run(argparse.Namespace(target=url, login=False, views=a.views, board="[data-k-board]", stops="[data-k-zone]",
+                                                 zones="[data-zone]", storage=a.storage, wait=max(a.wait, 1500), shots=a.shots), state=state)
+    except Exception as e:
+        rep.note(f"board: check stopped: {str(e).splitlines()[0][:160]}")
+        return
+    out["board"] = {view: {"open": {k: v for k, v in d["open"].items() if k != "examples"}, "enter": d.get("enter"),
+                           "stops": {k: [v["texts"], v["tooSmall"]] for k, v in d["stops"].items()}} for view, d in got["views"].items()}
+    for i, issue in enumerate(got["issues"]):
+        (rep.fail if issue["level"] == "fail" else rep.warn)(f"board-{i}", "canvas " + issue["what"], issue["fix"])
+
+
 def run(a) -> dict:
     from playwright.sync_api import sync_playwright
     rep, out = Report(), {}
@@ -1049,6 +1066,8 @@ def run(a) -> dict:
                     page.screenshot(path=str(Path(a.shots) / "page-check-sheet.png"))
                 ctx.close()
         browser.close()
+    if kind == "canvas" and not out.get("gated") and not any(f["id"] == "load" for f in rep.fails):
+        board_checks(a, url, state, rep, out)   # after the browser above has closed: one Playwright session at a time
     if srv:
         srv.shutdown()
     out.update(fails=rep.fails, warns=rep.warns, notes=rep.notes, **{"pass": not rep.fails})

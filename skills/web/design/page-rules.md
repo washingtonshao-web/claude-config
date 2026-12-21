@@ -12,10 +12,11 @@
 
 ## First screen
 
-Restraint must never leave a screen of words. Check the opening on desktop and phone with `shoot.py --look report|showcase|tool` and by eye.
+Restraint must never leave a screen of words. Check the opening on desktop and phone with `shoot.py --look report|showcase|tool|dashboard` and by eye.
 
 - A report opens with a headline of about 24 Chinese characters or 12 English words (the check fails above 28 or 14), the verdict and a visual. Use a chart, map, figure, small table of key numbers or one key number. Measure, unit, period and detail go in the line under the headline.
 - Above the first visual on a phone put the headline, one line of lede and the verdict. Move date and data cutoff below the verdict or to sources, on one line. If the visual still does not start on the first screen, shorten what sits above it.
+- A dashboard opens on its numbers (`dashboard.md`).
 - For a showcase or tool follow the opening scene or working control in `SKILL.md` and the type's skeleton in `types.md`. A data atlas opens with the map and the finding in the panel or chip (`maps.md`).
 
 ## Type and colour

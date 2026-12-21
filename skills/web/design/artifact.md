@@ -14,7 +14,8 @@ Two cases share these rules: a page published with the Artifact tool, and a sing
 | Answer or brief (one finding, a few numbers) | Single column, no header nav: h1 conclusion → `k-kpis` only if the numbers drive the answer → one chart where it carries the evidence → short notes and sources |
 | Report | Same as the web research-report archetype (`web.md`), TOC only if there are 5+ sections |
 | Comparison or decision | Verdict first, then a comparison table with the recommended column marked |
-| Tool, calculator or dashboard | Controls on top (or left on desktop), results immediately below; state saves per the artifact-capabilities skill |
+| Dashboard | Numbers first, `dashboard.md` |
+| Tool or calculator | Controls on top (or left on desktop), results immediately below; state saves per the artifact-capabilities skill |
 | Diagram or explainer | The diagram fills the first screen; text after it |
 | Map | Follow `maps.md`. Map pages with tiles are multi-file: publish them as a Falconshire site with `publish.py`, not as an Artifact |
 

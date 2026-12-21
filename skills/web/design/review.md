@@ -13,7 +13,7 @@ Keep qc-gates and marathon requirements. Where enabled, run qc before previews a
 Run both for every page. Add the relevant component checks below, including embedded maps and films. `scripts/` is beside this file.
 
 ```
-python scripts/shoot.py <page.html | URL> [--look report|showcase|tool] [--full] [--views desktop-light,iphone-light] [--log <site folder>]
+python scripts/shoot.py <page.html | URL> [--look report|showcase|tool|dashboard] [--full] [--views desktop-light,iphone-light] [--log <site folder>]
 python scripts/page_check.py <page.html | URL> [--login] [--type T] [--open CSS]
 ```
 

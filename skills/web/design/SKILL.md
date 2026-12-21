@@ -13,7 +13,7 @@ For every page (including local HTML and Artifacts), say **type and look** in yo
 
 - **Inspect only.** Match the supplied evidence to the question and relevant part of `review.md`. Changed inputs or expiry make results stale. Missing evidence leaves a check unknown. State coverage and flag any inferred type or look. No edits or publishing.
 - **Small edit.** Read the affected rules and component sections. Compare before and after, including neighbours, shared styles and affected states. For pages check desktop and phone. Recheck fixes. This verifies only that scope.
-- **Build or redesign.** Apply the rules below throughout. Declare `<meta name="page-type">` per page and `page-look` for a nondefault look. Only if none of ten types fits, use `free` with `page-type-why` (one sentence) and `page-look`. Choose the art direction and improve the weakest part of the render.
+- **Build or redesign.** Apply the rules below throughout. Declare `<meta name="page-type">` per page and `page-look` for a nondefault look. Only if none of eleven types fits, use `free` with `page-type-why` (one sentence) and `page-look`. Choose the art direction and improve the weakest part of the render.
 - **Release.** Complete delivery review even for a small change. Follow [publish.md](publish.md) for deployment, Website Library labels and icons, source records and live checks. For access alone see “Protected pages”.
 
 **When revising, change only what I asked for.** List other problems. Leave all other styling, wording and order alone. Keep every link, field and heading. Name every changed region at delivery. Only a whole-piece revamp / 重做 / 推倒重来 invokes the revamp skill. Then anything may change, subject to the look, Restraint and Avoid.
@@ -24,7 +24,7 @@ My instructions for a site win. If unsure, a reader deciding something at work g
 
 - **Report.** Decide or learn from data (research, briefs, market and data atlases, decisions, data slides and documents). Economist-inspired editorial, light only, white with a falcon-copper rule, one system sans, one blue accent. Are finding and evidence visible at once?
 - **Showcase.** Enjoy, show, welcome or use at home (home pages, hubs, travel, history and story atlases, catalogs, 图鉴, games, films, personal dashboards and tools). One subject, its colours, one display face, texture and motion where useful. Dark allowed. Would it sit beside `shelf.md`?
-- A map leads both an investment atlas (report) and an animal atlas (showcase). Tools keep kit controls under either look and default to the `tool` check.
+- A map leads both an investment atlas (report) and an animal atlas (showcase). Tools and dashboards keep kit controls under either look and default to the `tool` and `dashboard` checks.
 
 ## Report look (house style decided 2026-10-03, fonts revised 2026-10-14)
 
@@ -34,7 +34,7 @@ See [page-rules.md](page-rules.md) “Report look” for palette, fonts, density
 
 Read the matching sections of `page-rules.md` for any medium. For a whole page read all common rules and the chosen look.
 
-- **First screen.** Desktop and phone follow the type. Reports open with conclusion headline, verdict and visual or key number. Showcases open with one full scene, title and one way in. Tools show the working control and real result.
+- **First screen.** Desktop and phone follow the type. Reports open with conclusion headline, verdict and visual or key number. Showcases open with one full scene, title and one way in. Tools show the working control and real result. Dashboards open on the numbers, with no headline sentence and no explanations.
 - **Type and colour**, **Phones and legibility**. Kit scale, no SimSun, never colour alone. Text contrast ≥4.5:1, chart marks ≥3:1. Benchmark iPhone 18 Pro Max Safari 440×760 visible, still works at 375.
 - **Interaction feel.** Respond within 150 ms without jumping. Keep selection visible. Use `types.md` for outside clicks, Back, Close, URL state and hosted `page.js`.
 - **Honesty.** Report figures and tables need source lines. Showcase may omit them. Label illustrative data 示例 under either look.
@@ -47,6 +47,7 @@ Combine applicable rows. Platform skills own technical constraints, this skill t
 |---|---|
 | Website | `web.md` for kit, matching skeleton, type sizes, detail, sound, performance and large jobs. Before building with the kit, read `page-rules.md` “Kit”, then `kit-reference.md` “Behaviour that surprises people” and the components used |
 | Report page | `web.md`, relevant kit sections and `charts.md` |
+| Dashboard (看板) | `dashboard.md`, relevant kit sections and `charts.md` |
 | Showcase page | Open the screenshots in `shelf.md` before designing. Follow `showcase.md`, `images.md` and the kit components reused. Before changing a personal collection site read [qc-site's collection rules](../qc-site/references/collection-sites.md) |
 | Artifact or local single-file HTML | `artifact.md`, kit sections above and artifact-design for Artifacts |
 | Any map or film, including embedded | `maps.md` or `film.md` respectively, including their checks |

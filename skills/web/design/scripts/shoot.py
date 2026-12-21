@@ -264,6 +264,18 @@ FLOOR_JS = r"""
     if (hero < 0.5 && best < 0.5) fails.push(`first screen is not carried by a picture, scene or map (largest covers ${Math.round(Math.max(hero, best) * 100)}%, need 50%)`);
   } else if (look === 'tool') {
     if (!out.controls) fails.push('no working control on the first screen');
+  } else if (look === 'dashboard') {   // dashboard.md
+    const own = el => [...el.childNodes].filter(t => t.nodeType === 3).map(t => t.textContent).join('').trim();
+    const big = [...document.body.querySelectorAll('*')].filter(el => /\d/.test(own(el)) && visible(el) && inView(el) > 0 && parseFloat(getComputedStyle(el).fontSize) >= 18).length;
+    // a grid of small charts and figures counts as a whole: no single one has to be large
+    const small = [...document.querySelectorAll('svg')].filter(visible).reduce((n, el) => n + inView(el), 0) / (vw * vh);
+    if (big < 2 && best < 0.12 && small < 0.12) fails.push('no numbers or chart on the first screen');
+    if (h1 && !h1.closest('[data-result]') && !h1.querySelector('[data-result]') && (out.h1.chars > 14 || out.h1.words > 6) && inView(h1) > 0)
+      fails.push(`opens with a sentence ("${h1.textContent.trim().slice(0, 30)}"): start with the numbers`);
+    // lines of explanation in view: running text outside folded sections, warnings, opened details and answers
+    const talk = [...document.querySelectorAll('p,small,figcaption,footer,.sub,.note,.src')].filter(el => el.innerText && visible(el) && !el.closest('svg,details,dialog,[role=dialog],[role=alert],.alerts,[data-result],[data-k-detail],form') && !el.querySelector('p'))
+      .map(el => el.innerText.trim().replace(/\s+/g, ' ')).filter(t => (t.match(/[㐀-鿿]/g) || []).length > 18 || (t.match(/[A-Za-z]{2,}/g) || []).length > 14);
+    if (talk.length) out.explain = [...new Set(talk)].slice(0, 8).map(t => t.slice(0, 60));
   }
   if (out.textSizes.length > 7) out.warn = `${out.textSizes.length} text sizes on the first screen (${out.textSizes.join(', ')}): use the scale`;
   if (fails.length) out.fails = fails;
@@ -390,8 +402,8 @@ def login_state(p, report):
 
 
 # Page types (types.md) and the look each one takes unless the page sets page-look.
-PAGE_TYPES = ["report", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "canvas", "free"]
-TYPE_LOOK = {"report": "report", "tool": "tool", "slides": "report", "canvas": "report"}
+PAGE_TYPES = ["report", "dashboard", "tool", "map", "catalog", "film", "story", "hub", "slides", "game", "canvas", "free"]
+TYPE_LOOK = {"report": "report", "dashboard": "dashboard", "tool": "tool", "slides": "report", "canvas": "report"}
 PAGE_META_JS = r"""() => { const g = n => ((document.querySelector('meta[name="' + n + '"]') || {}).content || '').trim().toLowerCase();
   return { type: g('page-type'), look: g('page-look') }; }"""
 
@@ -407,7 +419,7 @@ def main() -> None:
                     help="localStorage entry written before every load, e.g. a PIN page's own unlock value; repeatable")
     ap.add_argument("--login", action="store_true",
                     help="reuse the Falconshire login saved in ~/.claude/playwright-profile (password-protected live pages)")
-    ap.add_argument("--look", choices=["report", "showcase", "tool"],
+    ap.add_argument("--look", choices=["report", "showcase", "tool", "dashboard"],
                     help="the page's look (SKILL.md): adds the first-screen floor for that look to the hard checks; "
                          "left out, it comes from the page's own <meta name=\"page-type\"> / page-look (types.md)")
     ap.add_argument("--type", choices=PAGE_TYPES, help="the page's type (types.md) when the page does not say it itself")
@@ -475,7 +487,7 @@ def main() -> None:
                 meta = page.evaluate(PAGE_META_JS)
                 report["type"] = a.type or (meta["type"] if meta["type"] in PAGE_TYPES else None)
                 if not a.look and report["type"]:
-                    a.look = meta["look"] if meta["look"] in ("report", "showcase", "tool") else TYPE_LOOK.get(report["type"], "showcase")
+                    a.look = meta["look"] if meta["look"] in ("report", "showcase", "tool", "dashboard") else TYPE_LOOK.get(report["type"], "showcase")
                 report["look"] = a.look
                 if not report["type"]:
                     report.setdefault("notes", []).append('no page-type: add <meta name="page-type" content="..."> (types.md) so every check knows the type')

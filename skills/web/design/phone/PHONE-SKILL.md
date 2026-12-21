@@ -20,12 +20,13 @@ For Geneseeq imagery, prefer supplied originals from geneseeq-kb.
 If the reader is at work deciding something, it is a report; otherwise a showcase. What the owner says about a piece wins.
 
 ## 1b. Pick the page type (web pages)
-A web page is one of ten types; the type fixes the first screen and how details open. Say which one before designing.
+A web page is one of eleven types; the type fixes the first screen and how details open. Say which one before designing.
 
 | Type | First screen | Main interaction |
 |---|---|---|
 | Research report | Conclusion headline, the verdict, one key chart | Read down; chart marks open cards |
-| Tool or dashboard | The working control with a real result | Change an input, the result changes at once |
+| Dashboard (看板) | The numbers and charts themselves: no headline sentence, no explanations or disclaimers, the update time once, how it is computed folded at the bottom | Switch the range, open a row |
+| Tool | The working control with a real result | Change an input, the result changes at once |
 | Full-screen map | The map fills the window under the nav bar; cards float on its right | Zoom, filter, open an item |
 | Catalog | A cover or the filter bar, then the photo grid | Search, filter, open an item |
 | Film | One frame of the film fills the window, with title and a play button | Playing takes the whole window; other films in rows below |

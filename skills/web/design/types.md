@@ -1,6 +1,6 @@
 # Page types (decided 2026-12-14)
 
-Every page I will look at (a Falconshire site, an Artifact, a local HTML page) is built as one of ten types. The type fixes the skeleton: what the first screen carries and how details open and close. The look (SKILL.md) fixes the style. Pick the type before building, say it in your first line of work, and write it into the page's `<head>`:
+Every page I will look at (a Falconshire site, an Artifact, a local HTML page) is built as one of eleven types. The type fixes the skeleton: what the first screen carries and how details open and close. The look (SKILL.md) fixes the style. Pick the type before building, say it in your first line of work, and write it into the page's `<head>`:
 
 ```html
 <meta name="page-type" content="map">
@@ -12,7 +12,8 @@ Review (`review.md`) and both post-release checks (`publish.py` and Publisher's 
 | Type (id) | Use it when | First screen | Main interaction | Default look | Details |
 |---|---|---|---|---|---|
 | 研究报告 `report` | The reader must judge or decide | Conclusion headline, the verdict, one key chart | Read down; chart marks and names open cards | report | `web.md` "Research report" |
-| 工具与看板 `tool` | Opened again and again to look something up or work something out | The working control with a real result, or the numbers the reader came for with their date | Change an input and the result changes at once | tool | below |
+| 看板 `dashboard` | Opened again and again to see the same numbers, refreshed | The numbers and charts themselves; above them only the switches | Switch the range, open a row or mark | dashboard | `dashboard.md` |
+| 工具 `tool` | Something is worked out or looked up from what the reader enters | The working control with a real result | Change an input and the result changes at once | tool | below |
 | 全屏地图 `map` | Data or things are spread over places | The map fills the window under the nav bar; cards float on its right | Zoom, filter, open an item | showcase; a data atlas sets `page-look` to report | `maps.md` |
 | 图鉴 `catalog` | Many items of one kind | A cover scene or the filter bar, then the photo grid | Search, filter, open an item | showcase | `web.md` "Catalog" |
 | 影片 `film` | People come to watch | One frame of the film fills the window, with the title and a play button | Play fills the whole window; more films in rows below | showcase | `film.md` |
@@ -25,7 +26,8 @@ Review (`review.md`) and both post-release checks (`publish.py` and Publisher's 
 **None fits:** design it freely. Write `<meta name="page-type" content="free">` and one sentence of why in `<meta name="page-type-why" content="…">`, set `page-look`, and the page gets the general checks only. Do not bend a page into a type it does not fit, and do not use `free` to step around a type that does fit.
 
 ## What a type adds to its skeleton
-- **tool:** state lives in the URL (inputs, filters, the chosen tab), so a result can be sent to someone. A dashboard shows the date of its numbers beside them. No intro text above the control.
+- **tool:** state lives in the URL (inputs, filters, the chosen tab), so a result can be sent to someone. No intro text above the control.
+- **dashboard:** numbers first; no headline sentence, explanations or disclaimers; the update time once; how it is computed folded at the bottom (`dashboard.md`).
 - **catalog:** detail opens in a drawer (a bottom sheet on phones) and closes on a click outside it; the grid keeps its scroll position.
 - **story:** the reader always sees where they are (a step count or a thin progress line). A map or film inside a story follows the map or film rules for that block.
 - **hub:** every destination is visible and grouped on the page; nothing is reachable only through search.

@@ -61,7 +61,8 @@ Skills for all three agents
 - Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.
 - HyperFrames music: make it with the google-gen skill (Flow Music) before HeyGen or stock music.
 - Generated video clips (HyperFrames media-use, three.js packs, any skill): Flow first, then the GPU pool, through media-pipeline `mp.flow_batch`; frame rate, clip length, takes and holds follow the media-standard skill. Paid video APIs (HeyGen video, Gemini, Vertex) only when I ask.
-- Three.js game skills (a vendor pack, so the override is here): images follow the animation-making skill's painting route (media-pipeline `mp.image`; the image-gen skill has the route order), not the paid Gemini API key the pack names; voices follow the gemini-voice skill (Chinese: Drama 3), and its ElevenLabs route is for sound effects only; run its scripts with `python` (`python3` is the Store placeholder on some PCs). 3D models go through the on-demand `tripo` skill on the owner's Tripo Studio credits (approved; no extra key or asking), not the pack's paid `TRIPO_API_KEY` route.
+- 3D models can use the `tripo` skill.
+- Sound effects can use HunyuanVideo-Foley (`mp.foley`).
 End each implementation task with a short checklist of every item I asked for in that task, marked ✅ done / ❌ not done / ⚠️ changed.
 
 Inspect the finished appearance

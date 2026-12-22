@@ -7,12 +7,13 @@
    K.sheet    phone bottom sheet with three rests (peek, half, full); a tap or pan on the map drops it to the peek
    K.theater  full-window film player
    With the kit's v1.js on the page, a k-drawer also closes on a click outside it.
-   Everything is opt-in except the drawer upgrade and [data-k-play]; a page without these calls is left alone. */
+   Everything is opt-in except the drawer upgrade, [data-k-play] and the one-minute count at the end of this file;
+   a page without these calls is left alone. */
 (function () {
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.2.0" };
+  K.page = { version: "1.3.0" };
 
   var ctrls = [], stack = [];
 
@@ -638,4 +639,39 @@
 
   function auto() { wrapKit(); if (!theater && document.querySelector("[data-k-play]")) K.theater(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", auto); else setTimeout(auto, 0);
+
+  /* ---------- "stayed over a minute" for 鹰眼's 访问量 page: only time with the page visible counts ----------
+     Asks the login gateway (falconshire_auth.py, /_falcon-auth/stay) whether this opening is being counted, and tells it
+     once when a minute is reached. No page address or name is sent, nothing is stored in the browser, errors are ignored.
+     Only on falconshire.com, so local builds, mirrors and tests send nothing; not on meet, which has a login of its own
+     and no such address (it would answer 404). */
+  function countStay() {
+    var id = "", seen = 0, since = 0, timer = 0, nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+    function post(data) {
+      return fetch("/_falcon-auth/stay", { method: "POST", credentials: "same-origin", keepalive: true,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    }
+    function sync() {
+      clearTimeout(timer);
+      if (since) { seen += performance.now() - since; since = 0; }
+      if (!id || document.visibilityState !== "visible") return;
+      since = performance.now();
+      timer = setTimeout(function () {
+        document.removeEventListener("visibilitychange", sync);
+        post({ id: id }).catch(function () {});
+      }, Math.max(0, 60000 - seen));
+    }
+    // p: the browser had prepared this page before it was opened (its request came earlier, marked as such)
+    post({ w: navigator.webdriver ? 1 : 0, p: nav && nav.activationStart > 0 ? 1 : 0 }).then(function (r) { return r.status === 200 ? r.json() : null; }).then(function (d) {
+      if (!d || !d.id) return;
+      id = d.id;
+      document.addEventListener("visibilitychange", sync);
+      sync();
+    }).catch(function () {});
+  }
+  try {
+    if (/\.falconshire\.com$/.test(location.hostname) && !/^meet\./.test(location.hostname) && window.top === window && window.fetch) {
+      if (document.prerendering) document.addEventListener("prerenderingchange", countStay, { once: true }); else countStay();
+    }
+  } catch (e) {}
 })();

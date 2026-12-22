@@ -9,7 +9,8 @@
 The sites host signs the cookies (`falconshire-ops login-cookies`, root-only secret): the shared site
 password, the Personal and Private Library collections, and every site with its own password. No
 password is typed and no cookie value is printed. Each issue is logged on the host (syslog tag
-falconshire-ops). shoot.py --login calls fetch_cookies() directly, so screenshots never need the profile.
+falconshire-ops) and carries a signed mark, so 鹰眼 counts what it opens as AI, not as a person.
+shoot.py --login calls fetch_cookies() directly, so screenshots never need the profile.
 Close the Playwright MCP browser before writing its profile (Chrome locks an open profile).
 """
 from __future__ import annotations

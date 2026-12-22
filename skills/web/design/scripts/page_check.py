@@ -14,11 +14,16 @@ The type comes from the page's own <meta name="page-type"> (or --type). What is 
               bar steps peek → half → full → peek, a drag down reaches the peek, half shows at least three list rows, and
               a tap or a pan on the map drops it to the peek
   film        after the first play control is pressed the picture fills the window; Esc returns to the page
+  film sound  on film pages and in K.theater: each film delivers sound data while it plays (the browser is muted), and
+              the file it plays is named, to compare with the file that passed the sound check. A film silent on purpose
+              carries data-k-silent on its play control or video
   K.theater   on any page: deep links and Back, Esc from native controls and after Tab, keyboard focus on return
               (including Forward), old subtitles disabled on a film change, scroll preserved after Esc and Back
 
-One JSON object on stdout: fails (hard, each with its fix), warns (fix or justify in a line), notes. Exit code 1 when
-anything fails. --page-js serves a local copy of the hosted page.js (test a change before it is deployed).
+One JSON object on stdout: fails (hard, each with its fix), unfinished (未核: a check stopped halfway or could not
+measure, so the page is not cleared), warns (fix or justify in a line), notes. "pass" needs no fails and nothing
+unfinished. Exit code 1 when anything fails, 3 when nothing failed but a check is unfinished. --page-js serves a local
+copy of the hosted page.js (test a change before it is deployed).
 """
 from __future__ import annotations
 
@@ -284,6 +289,13 @@ MAP_SPOT = r"""(sheetTop) => {
 }"""
 
 
+PLAY_FROM = r"""(v, part) => { if (part !== null) v.currentTime = v.duration * part; v.play().catch(() => {}); return v.currentTime; }"""
+
+SOUND_DATA = r"""v => ({ file: v.currentSrc, t: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
+  bytes: v.webkitAudioDecodedByteCount, off: v.muted || v.volume === 0,
+  silent: !!v.closest('[data-k-silent]') })"""
+
+
 def touch_drag(page, x, y, dx, dy, steps=8):
     """One finger pressed at (x, y), moved by (dx, dy) and lifted: real touch events through CDP."""
     s = page.context.new_cdp_session(page)
@@ -297,7 +309,7 @@ def touch_drag(page, x, y, dx, dy, steps=8):
 
 class Report:
     def __init__(self):
-        self.fails, self.warns, self.notes = [], [], []
+        self.fails, self.warns, self.notes, self.unfinished = [], [], [], []
 
     def fail(self, key, what, fix):
         if not any(f["id"] == key for f in self.fails):
@@ -307,9 +319,19 @@ class Report:
         if not any(f["id"] == key for f in self.warns):
             self.warns.append({"id": key, "what": what, "fix": fix})
 
+    def stop(self, check, what, fix="fix what stopped it, then rerun page_check.py"):
+        """未核: the check did not get to a result. Not a fault of the page, and not a pass either."""
+        entry = {"id": check, "what": what, "fix": fix}
+        if entry not in self.unfinished:
+            self.unfinished.append(entry)
+
     def note(self, text):
         if text not in self.notes:
             self.notes.append(text)
+
+
+def first_line(e: Exception) -> str:
+    return next(iter(str(e).splitlines()), "")[:160] or type(e).__name__
 
 
 def serve(folder: Path):
@@ -336,6 +358,46 @@ def tap(page, view, x, y):
 
 def fills_window(video, window):
     return video["w"] >= window["vw"] * .98 or video["h"] >= window["vh"] * .98
+
+
+def film_sound(page, video):
+    """Play the film from where it is, then from 25, 50 and 75%, until Chrome has decoded sound. The browser is muted, so
+    nothing is heard. Returns the last reading with sound True, False (played everywhere, no sound data) or None (未核)."""
+    for part in (None, .25, .5, .75):
+        if part is not None:
+            if not d["duration"]:
+                return dict(d, sound=None, why="the film's length is unknown, so only its opening was played")
+            if d["duration"] * (1 - part) < 1:
+                break
+        start = video.evaluate(PLAY_FROM, part, timeout=1500)
+        if part and start < d["duration"] * part - 1:   # a server without range requests
+            return dict(d, sound=None, why="the film cannot be moved forward here, so only its opening was played")
+        for _ in range(40):
+            page.wait_for_timeout(200)
+            d = video.evaluate(SOUND_DATA, timeout=1500)
+            if d["bytes"] or d["t"] - start >= .6:   # Chrome counts sound only once some has played
+                break
+        if d["bytes"]:
+            return dict(d, sound=True)
+        if d["bytes"] is None:
+            return dict(d, sound=None, why="this browser does not count decoded sound")
+        if d["t"] - start < .6:
+            return dict(d, sound=None, why=f"the film did not play from {round(100 * (part or 0))}% in 8 s")
+    return dict(d, sound=False)
+
+
+def report_sound(rep, view, name, got, silent=False):
+    """Judge one film's sound apart from the player's buttons. Returns what goes into the JSON."""
+    key, silent = f"film-sound-{name}", silent or got["silent"]
+    said = {"file": got["file"], "sound": {True: "yes", False: "none", None: "未核"}[got["sound"]]}
+    if got["sound"] is None:
+        rep.stop(key, f"{view}: sound of {name} 未核: {got['why']} ({got['file']})", "check that the film loads in system Chrome, then rerun")
+    elif not got["sound"] and not silent:
+        rep.fail(key, f"{view}: {name} plays without any sound data ({got['file']})",
+                 "put the file that passed the sound check on the page (film.md); a film silent on purpose carries data-k-silent on its play control")
+    elif got["sound"] and got["off"]:
+        rep.warn(key, f"{view}: {name} has sound, but the player opens it muted or at volume 0", "play with sound after the visitor's tap")
+    return said
 
 
 def probe_films(page, view, a, rep, out, where, deadline, posters=True):
@@ -778,8 +840,8 @@ def check_theater(page, view, a, rep: Report, out: dict):
         # Chrome reports decoded audio only once some has played
         page.wait_for_timeout(600)
         skip = ("the site draws its own film controls" if not video.evaluate("v => v.controls") else
-                "the film has no sound" if button == "mute" and not video.evaluate("v => v.webkitAudioDecodedByteCount") else None)
-        if skip:
+                "Chrome offers it only for a film with sound data (see film-sound)" if button == "mute" and not video.evaluate("v => v.webkitAudioDecodedByteCount") else None)
+        if skip:   # about the button only; the sound itself is judged in sound()
             rep.note(f"{view}: native {button} button not tested, {skip}")
             close(page)
             return "skipped"
@@ -800,6 +862,12 @@ def check_theater(page, view, a, rep: Report, out: dict):
         if video.evaluate(f"v => v.{prop}", timeout=1000) == before:
             raise RuntimeError(f"native {button} click at ({round(x)}, {round(y)}) did not change {prop}")
         close(page)
+
+    def sound(control):
+        film = start(control)
+        said = report_sound(rep, view, film, film_sound(page, video), buttons.nth(control["i"]).get_attribute("data-k-silent") is not None)
+        close(page)
+        return said
 
     def tabs(count):
         start(first)
@@ -866,6 +934,9 @@ def check_theater(page, view, a, rep: Report, out: dict):
     if view == "desktop":   # touch Chrome has a different controls overlay
         for button in ("play", "mute"):
             test("esc-controls", button, "use native controls and refocus the video after playback or volume changes so Esc reaches the player", native, button)
+    if view == a.views.split(",")[0].strip():   # the same files play in every view
+        for control in {c["id"]: c for c in reversed(controls)}.values():
+            test(f"sound-{control['id']}", "play", "open the film this play control names", sound, control)
     for n in (1, 3, 6):
         test("tab-esc", f"Tab × {n}", "cycle Tab inside the player and handle Esc before native controls consume it (K.theater)", tabs, n)
     test("focus-return", "keyboard", "return focus to the film's play control with preventScroll, including after Forward", focus)
@@ -912,6 +983,8 @@ def check_film(page, view, a, rep: Report, out: dict):
         rep.fail(f"{view}-film-size", f"{view}: the playing picture is {round(top['w'])}×{round(top['h'])} in a {v['vw']}×{v['vh']} window ({round(100 * top['w'] / v['vw'])}% of its width)",
                  "play in the full-window player: black ground, the frame as large as it fits (K.theater); never in a drawer, a card or a column")
     theater = page.locator(".k-theater:visible").count()
+    if view == a.views.split(",")[0].strip() and not (theater and page.locator("[data-k-play]").count()):   # check_theater does the others
+        out["film"]["sound"] = report_sound(rep, view, "main", film_sound(page, page.locator("video").nth(top["i"])))
     if view != "desktop" and not theater:
         return
     page.keyboard.press("Escape")
@@ -939,7 +1012,7 @@ def board_checks(a, url, state, rep: Report, out: dict):
         got = board_check.run(argparse.Namespace(target=url, login=False, views=a.views, board="[data-k-board]", stops="[data-k-zone]",
                                                  zones="[data-zone]", storage=a.storage, wait=max(a.wait, 1500), shots=a.shots), state=state)
     except Exception as e:
-        rep.note(f"board: check stopped: {str(e).splitlines()[0][:160]}")
+        rep.stop("board", f"board: check stopped: {first_line(e)}")
         return
     out["board"] = {view: {"open": {k: v for k, v in d["open"].items() if k != "examples"}, "enter": d.get("enter"),
                            "stops": {k: [v["texts"], v["tooSmall"]] for k, v in d["stops"].items()}} for view, d in got["views"].items()}
@@ -1039,11 +1112,7 @@ def run(a) -> dict:
                         finally:
                             film_ctx.close()
             except Exception as e:
-                reason = f"{view}: check stopped: {str(e).splitlines()[0][:160]}"
-                if kind == "film" or "film_checks" in res:
-                    rep.fail("film-check", reason, "check that the film player loads and its controls are reachable")
-                else:
-                    rep.note(reason)
+                rep.stop(view, f"{view}: check stopped: {first_line(e)}")
             if errors:
                 rep.note(f"{view}: page errors: " + "; ".join(errors[:3]))
             if a.shots:
@@ -1059,7 +1128,7 @@ def run(a) -> dict:
                 except Exception as e:
                     import traceback
                     at = traceback.extract_tb(e.__traceback__)[-1].lineno
-                    rep.note(f"sheet: check stopped at page_check.py:{at}: {str(e).splitlines()[0][:160]}")
+                    rep.stop("sheet", f"sheet: check stopped at page_check.py:{at}: {first_line(e)}")
                 if errors:
                     rep.note("sheet: page errors: " + "; ".join(errors[:3]))
                 if a.shots:
@@ -1070,7 +1139,8 @@ def run(a) -> dict:
         board_checks(a, url, state, rep, out)   # after the browser above has closed: one Playwright session at a time
     if srv:
         srv.shutdown()
-    out.update(fails=rep.fails, warns=rep.warns, notes=rep.notes, **{"pass": not rep.fails})
+    out.update(fails=rep.fails, unfinished=rep.unfinished, warns=rep.warns, notes=rep.notes,
+               **{"pass": not rep.fails and not rep.unfinished})
     return out
 
 
@@ -1092,7 +1162,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     out = run(a)
     print(json.dumps(out, ensure_ascii=False))
-    sys.exit(0 if out["pass"] else 1)
+    sys.exit(1 if out["fails"] else 3 if out["unfinished"] else 0)
 
 
 if __name__ == "__main__":

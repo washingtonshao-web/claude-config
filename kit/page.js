@@ -6,14 +6,15 @@
    K.view     a Leaflet or MapLibre map's view in the address (#item@zoom/lat/lng)
    K.sheet    phone bottom sheet with three rests (peek, half, full); a tap or pan on the map drops it to the peek
    K.theater  full-window film player
+   Library    the small Saturn before the site's name, back to the Website Library (see "the way back" at the end)
    With the kit's v1.js on the page, a k-drawer also closes on a click outside it.
-   Everything is opt-in except the drawer upgrade, [data-k-play] and the one-minute count at the end of this file;
+   Everything is opt-in except the drawer upgrade, [data-k-play], the Library mark and the one-minute count at the end;
    a page without these calls is left alone. */
 (function () {
   "use strict";
   var K = window.K = window.K || {};
   if (K.page && K.page.version) return;
-  K.page = { version: "1.3.0" };
+  K.page = { version: "1.4.0" };
 
   var ctrls = [], stack = [];
 
@@ -639,6 +640,199 @@
 
   function auto() { wrapKit(); if (!theater && document.querySelector("[data-k-play]")) K.theater(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", auto); else setTimeout(auto, 0);
+
+  /* ---------- the way back to the Website Library: a small Saturn before the site's name (1.4.0) ----------
+     It goes inside the name at the top left, so it never lies on top of anything; where it does not fit in the header as
+     it is, it is taken out again. Opened from the Library it uses the browser's own Back, which returns to the same card;
+     otherwise it opens the Library (#back: at the card last opened in this tab, if there is one).
+     Not on full-screen games, slides, votes, login pages and framed pages. A page can choose the place with
+     data-k-home on the element that holds its name, or refuse with <meta name="library-mark" content="none">. */
+  var LIB = "https://site-library.falconshire.com/", LIB_KEY = "kFromLibrary";
+  var LIB_OFF = /^(site-library|meet|vote|tiles|claude|erp-one|kids-science-house|curiosity-galaxy|geneseeq)\./;   // the last three: a child's full-screen page, a drawn map to its very corner, a company's own site
+  function libraryMark() {
+    var mark = null, tries = 0, failed = false, nav = window.navigation;
+    function meta(n) { var m = document.querySelector('meta[name="' + n + '"]'); return m ? m.content : ""; }
+    if (LIB_OFF.test(location.hostname) || /^\/(vote|_falcon-auth)\//.test(location.pathname)) return;
+
+    // the history entry this visit from the Library began with
+    try {
+      if (document.referrer.indexOf(LIB) === 0) {
+        var t = performance.getEntriesByType("navigation")[0];
+        if (!t || t.type === "navigate") sessionStorage.setItem(LIB_KEY, nav && nav.currentEntry ? nav.currentEntry.key : "n" + history.length);
+      }
+    } catch (e) {}
+    function stepsBack() {
+      try {
+        var key = sessionStorage.getItem(LIB_KEY);
+        if (!key) return 0;
+        if (!nav || !nav.currentEntry) return key === "n" + history.length ? 1 : 0;
+        var list = nav.entries();
+        // the first entry of this site must be the one opened from the Library, with something before it (not a new tab)
+        return list.length && list[0].key === key && history.length > list.length ? nav.currentEntry.index + 1 : 0;
+      } catch (e) { return 0; }
+    }
+    function go(e) {
+      if (e.type === "keydown" && e.key !== "Enter") return;
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      var n = stepsBack();
+      if (!n) { location.href = LIB + "#back"; return; }
+      var t = setTimeout(function () { location.href = LIB + "#back"; }, 1500);
+      window.addEventListener("pagehide", function () { clearTimeout(t); }, { once: true });
+      history.go(-n);
+    }
+
+    function box(n) { return n.getBoundingClientRect(); }
+    function seen(n) {
+      var r = box(n), s = getComputedStyle(n);
+      return r.width > 8 && r.height > 8 && s.visibility !== "hidden" && +s.opacity > .05;
+    }
+    // the site's name: something called a brand near the top left corner, else the leftmost words of the top bar, else a title there
+    function near(n, low) {
+      var b = n.closest("button");
+      if (/^(IMG|SVG|PATH|INPUT|SELECT|OPTION)$/i.test(n.tagName) || b && (b !== n || !/brand|logo/i.test(n.className)) || n.closest("svg,dialog,[aria-hidden='true'],[hidden],footer") || !seen(n)) return -1;
+      var r = box(n), top = r.top + (/fixed|sticky/.test(getComputedStyle(n.closest("header") || n).position) ? 0 : window.scrollY);
+      return top > low || top < -4 || r.left > innerWidth * .4 || r.left < -2 ? -1 : top + r.left;
+    }
+    function first(sel, low, test) {
+      var all = document.querySelectorAll(sel), best = null, at = 0;
+      for (var j = 0; j < all.length && j < 200; j++) {
+        if (test && !test(all[j])) continue;
+        var d = near(all[j], low);
+        if (d >= 0 && (!best || d < at - 4)) { best = all[j]; at = d; }
+      }
+      return best;
+    }
+    function words(n) {
+      for (var c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) return true;
+      return false;
+    }
+    function findName() {
+      var own = document.querySelector("[data-k-home]");
+      if (own) return seen(own) ? own : null;
+      var n = first(".k-brand", 90) || first("[class*='brand' i],[class*='logo' i],[class*='wordmark' i],[class*='mast-name' i],[class*='identity' i]", 90) ||
+        first("header *,nav *,[class*='topbar' i] *", 60, words) || first("[class*='bar' i] > *", 60, words);
+      if (n) {
+        n = n.closest("a") || n;
+        // a sign drawn beside the words belongs to the name
+        for (var p = n.parentElement; p && !/^(HEADER|NAV|MAIN|BODY)$/.test(p.tagName) && box(p).width < Math.min(innerWidth * .6, 420) && box(p).height < 64 && p.querySelectorAll("a,button,input,select").length < 2; p = p.parentElement) n = p;
+        return n;
+      }
+      n = first("h1", 60, words);
+      return n && box(n).left < 60 ? n : null;
+    }
+    // no name at the top (a picture fills the screen): the corner itself, when nothing else is there
+    function corner() {
+      for (var x = 8; x <= 62; x += 9) for (var y = 8; y <= 62; y += 9) {
+        var n = document.elementFromPoint(x, y);
+        if (!n || n.closest("a,button,input,select,label,[role=button],[data-k-item],h1,h2,h3,p,nav") || words(n)) return false;
+        var r = box(n);
+        if (r.width < Math.min(innerWidth, 300) * .8 || r.height < 120) return false;
+      }
+      return true;
+    }
+    function measure(name) {
+      var bar = name.closest("header,nav,[class*='topbar' i],[class*='masthead' i]") || name.parentElement;
+      var r = box(name), end = document.elementFromPoint(Math.min(r.right, innerWidth) - 4, r.top + r.height / 2);
+      var out = { left: r.left, open: !!end && (name.contains(end) || end.contains(name)), page: document.documentElement.scrollWidth, bar: box(bar).height, high: box(name).height, over: name.clientWidth && name.scrollWidth > name.clientWidth + 1, cut: 0, near: [] }, all = [name].concat([].slice.call(bar.querySelectorAll("*")));
+      all.slice(0, 160).forEach(function (n) {
+        if (n.closest(".k-home") || !n.childNodes.length) return;
+        if (n.scrollWidth > n.clientWidth + 1 && n.clientWidth && getComputedStyle(n).overflowX !== "visible") out.cut += 1;
+      });
+      // whatever stands beside the name, to see that the wider name does not run into it
+      for (var p = name; p && p !== bar.parentElement; p = p.parentElement) {
+        var s = p.nextElementSibling;
+        // (what is on another line cannot be run into)
+        while (s && !(box(s).width && box(s).top < box(p).bottom - 2 && box(s).bottom > box(p).top + 2 && /^(static|relative)$/.test(getComputedStyle(s).position))) s = s.nextElementSibling;
+        if (s) out.near.push(box(s).left - box(p).right, box(s).top, box(s).right > innerWidth + 1 ? 1 : 0);
+      }
+      return out;
+    }
+    function fits(name, was) {
+      var now = measure(name), r = box(mark), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (now.page > was.page + 1 || now.bar > was.bar + 2 || now.high > was.high + 6 || now.cut > was.cut || now.over && !was.over) return false;
+      if (r.left < 0 || r.top < 0 || r.width < 18 || !hit || !(hit === mark || mark.contains(hit))) return false;
+      if (Math.abs(now.left - was.left) > 60 || was.open && !now.open) return false;   // pushed aside, or its end now under something else
+      for (var i = 0; i < now.near.length; i += 3) {
+        if (now.near[i] < Math.min(was.near[i], 0) - 1 || Math.abs(now.near[i + 1] - was.near[i + 1]) > 4 || now.near[i + 2] > was.near[i + 2]) return false;
+      }
+      return true;
+    }
+    function make(name, before) {
+      var zh = /^zh/i.test(document.documentElement.lang || "") || /[\u4e00-\u9fff]/.test(document.title), text = zh ? "回到网站库" : "Back to the Website Library";
+      mark = document.createElement(name.closest("a") && !before ? "span" : "a");   // no link inside a link
+      if (mark.tagName === "A") mark.href = LIB; else { mark.setAttribute("role", "link"); mark.tabIndex = 0; mark.addEventListener("keydown", go); }
+      mark.className = "k-home"; mark.title = text; mark.setAttribute("aria-label", text);
+      mark.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#0d2446"/><circle cx="24" cy="24" r="23.2" fill="none" stroke="#9fdcff" stroke-opacity=".45" stroke-width="1.6"/>' +
+        '<g transform="rotate(-16 24 25)" fill="none" stroke="#bff4ff" stroke-width="2.6"><ellipse cx="24" cy="25" rx="17.5" ry="5.6"/></g><circle cx="24" cy="25" r="8.6" fill="#f1c16a"/>' +
+        '<path d="M6.5 25a17.5 5.6 0 0 0 35 0" transform="rotate(-16 24 25)" fill="none" stroke="#bff4ff" stroke-width="2.6"/></svg>';
+      mark.addEventListener("click", go);
+    }
+    function style() {
+      if (document.getElementById("k-home-css")) return;
+      var s = document.createElement("style"); s.id = "k-home-css";
+      s.textContent = ".k-home{all:unset;pointer-events:auto;box-sizing:border-box;position:relative;display:inline-block!important;flex:none;width:26px;height:26px;margin:0 10px 0 0;vertical-align:middle;cursor:pointer;border-radius:50%;line-height:0;transition:transform .15s ease}" +
+        ".k-home::after{content:'';position:absolute;inset:-9px}.k-home svg{display:block;width:100%;height:100%;max-width:none;margin:0}.k-home:hover{transform:scale(1.1)}" +
+        ".k-home:focus-visible{outline:2px solid #2f9fd0;outline-offset:3px}.k-home[data-tight]{width:22px;height:22px;margin-right:7px}" +
+        ".k-home[data-alone]{align-self:center;margin-left:8px}.k-home[data-aside]{position:absolute;margin:0;top:50%;transform:translateY(-50%)}" +
+        ".k-home[data-corner]{position:absolute;z-index:50;left:16px;top:16px;width:30px;height:30px;margin:0;box-shadow:0 1px 6px rgba(0,0,0,.35)}@media print{.k-home{display:none!important}}";
+      document.head.appendChild(s);
+    }
+    function atCorner() {
+      if (++tries < 3 || findName() || window.scrollY > 4 || !corner()) { K.page.library = "no place"; return; }   // a header may still be on its way
+      make(document.body);
+      mark.setAttribute("data-corner", "");
+      document.body.appendChild(mark);
+      K.page.library = "corner";
+    }
+    function place() {
+      if (failed) return;
+      if (mark && mark.isConnected) {
+        if (!mark.hasAttribute("data-corner")) return;
+        mark.style.display = "none";   // a header that came late takes the corner back
+        if (!findName() && (window.scrollY > 4 || corner())) { mark.style.display = ""; return; }
+        mark.remove();
+      }
+      var name = findName();
+      if (document.querySelector('header a[href*="site-library.falconshire.com"]')) return;
+      style();
+      if (!name) { atCorner(); return; }
+      if (name.kHomeOld) { name.style.paddingLeft = name.kHomeOld[0]; name.style.marginLeft = name.kHomeOld[1]; name.style.position = name.kHomeOld[2]; }   // its words were drawn again
+      var was = measure(name), css = getComputedStyle(name), left = parseFloat(css.paddingLeft) || 0;
+      var old = name.kHomeOld = [name.style.paddingLeft, name.style.marginLeft, name.style.position], gap = parseFloat(css.marginLeft) || 0;
+      make(name, alone);
+      function undo() { mark.remove(); mark.style.left = ""; name.style.paddingLeft = old[0]; name.style.marginLeft = old[1]; name.style.position = old[2]; }
+      // nothing to press inside a button, nor inside the first of a row of tabs: the mark stands before it
+      var alone = name.tagName === "BUTTON" || name.tagName === "A" && (/tab/i.test(name.className) || !/home|name|title|brand|logo|mark|identity|seal/i.test(name.className)) && name.parentElement.querySelectorAll("a").length > 2;
+      // a name in a frame, or with a bar drawn before it, is one sign: the mark stands outside it
+      var whole = parseFloat(css.borderLeftWidth) > 0 || !/^(none|normal|)$/.test(getComputedStyle(name, "::before").content);
+      // in the name; beside its two lines; before a name of fixed size. Each also smaller
+      for (var i = 0; i < 6; i++) {
+        var way = i >> 1, wide = i % 2 ? 29 : 36;
+        mark.toggleAttribute("data-tight", i % 2 === 1); mark.toggleAttribute("data-aside", way > 0); mark.toggleAttribute("data-alone", alone);
+        if (way && css.position === "static") name.style.position = "relative";
+        if (alone && way) break;
+        if (!alone && way < 2 && whole) continue;
+        if (way === 1) { name.style.paddingLeft = left + wide + "px"; mark.style.left = left + "px"; }
+        if (way === 2) { name.style.marginLeft = gap + wide + "px"; mark.style.left = -wide + "px"; }
+        if (alone) name.parentNode.insertBefore(mark, name); else name.insertBefore(mark, name.firstChild);
+        if (fits(name, was)) { K.page.library = "shown"; return; }
+        undo();
+      }
+      mark = null;
+      atCorner();
+    }
+    function run() { try { place(); } catch (e) { failed = true; if (mark) mark.remove(); K.page.library = String(e); } }
+    function start() {
+      if (/^(game|slides)$/.test(meta("page-type")) || meta("library-mark") === "none" || document.body.classList.contains("k-deck")) return;
+      run();
+      [500, 1500, 3500, 7000, 12000].forEach(function (ms) { setTimeout(run, ms); });
+      // a page that draws its header again
+      ["popstate", "hashchange", "click"].forEach(function (n) { window.addEventListener(n, function () { setTimeout(run, 400); }, { passive: true }); });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  }
+  try { if (/\.falconshire\.com$/.test(location.hostname) && window.top === window) libraryMark(); } catch (e) {}
 
   /* ---------- "stayed over a minute" for 鹰眼's 访问量 page: only time with the page visible counts ----------
      Asks the login gateway (falconshire_auth.py, /_falcon-auth/stay) whether this opening is being counted, and tells it

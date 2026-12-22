@@ -214,7 +214,7 @@ AI_TELLS_JS = r"""
 }
 """
 
-# First-screen floor (SKILL.md "First screen"): what the first screen must carry, by look. Measured, so a rule cannot be skipped.
+# First-screen floor (page-rules.md "First screen"): what the first screen must carry, by look. Measured, so a rule cannot be skipped.
 FLOOR_JS = r"""
 (look) => {
   const vw = innerWidth, vh = innerHeight, out = {look};

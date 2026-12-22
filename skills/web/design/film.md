@@ -31,6 +31,7 @@ Follow the media-standard skill for frame rate, resolution and encoding. Give ev
 ## Check
 Run `python scripts/page_check.py <page | URL>` (add `--login` for a protected site). It checks sound before a tap and film size after play, including inside details. On pages with `data-k-play`, read `film_checks` in each view's JSON. Each failure includes a fix.
 
+- **Sound.** The page must play the very file that passed the sound check (qc-film's `film.audio`, which also catches silence and wrong loudness). For each film compare the `file` that `page_check.py` prints with the checked one: same size and SHA-256. The script also plays each film with the browser muted, at the opening and then at 25, 50 and 75% until it finds sound data. A film with none fails (`film-sound-…`), and one it could not play is `unfinished` (未核). This is separate from the mute button, which it may skip. A film silent on purpose carries `data-k-silent` on its play control or `<video>`.
 - A fresh `#watch=` link opens paused. Back closes it and stays on the page.
 - On desktop, Esc closes the player after clicking each of Chrome's play and mute buttons.
 - Focus stays inside the player through 1, 3 and 6 Tabs. Esc closes it each time.
@@ -38,4 +39,4 @@ Run `python scripts/page_check.py <page | URL>` (add `--login` for a protected s
 - With subtitles and two films, switching films disables the removed tracks and leaves at most one track showing.
 - From a lower play control, opening and closing with Esc or Back preserves the page position within 2 px.
 
-Check `notes` for skipped cases. Then run `shoot.py` and follow `review.md`.
+Check `unfinished` and `notes` for skipped cases. Then run `shoot.py` and follow `review.md`.

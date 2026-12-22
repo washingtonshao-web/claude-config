@@ -17,7 +17,7 @@ Restraint must never leave a screen of words. Check the opening on desktop and p
 - A report opens with a headline of about 24 Chinese characters or 12 English words (the check fails above 28 or 14), the verdict and a visual. Use a chart, map, figure, small table of key numbers or one key number. Measure, unit, period and detail go in the line under the headline.
 - Above the first visual on a phone put the headline, one line of lede and the verdict. Move date and data cutoff below the verdict or to sources, on one line. If the visual still does not start on the first screen, shorten what sits above it.
 - A dashboard opens on its numbers (`dashboard.md`).
-- For a showcase or tool follow the opening scene or working control in `SKILL.md` and the type's skeleton in `types.md`. A data atlas opens with the map and the finding in the panel or chip (`maps.md`).
+- A showcase opens with one full scene, its title and one way in (`showcase.md`). A tool opens on the working control with a real result. Both follow the type's skeleton in `types.md`. A data atlas opens with the map and the finding in the panel or chip (`maps.md`).
 
 ## Type and colour
 
@@ -42,8 +42,14 @@ Restraint must never leave a screen of words. Check the opening on desktop and p
 
 ## Honesty
 
-Under the report look every figure and table has a source line. A showcase page needs none. Drop source lines or keep the sources in one drawer or footer if they are worth having (owner, 2026-12-18). Label illustrative data 示例 under either look.
+Under the report look every figure and table keeps one short source line of its own, also after a words pass (`writing.md`, de-ai). Full references, links and method go in one place (drawer, footnote or method page). A showcase page needs none. Drop source lines or keep the sources in one drawer or footer if they are worth having (owner, 2026-12-18). Label illustrative data 示例 under either look.
 
 ## Kit
 
 The kit at `E:\Claude\sites\_kit` (`v1.css`, `v1.js`, `styles/editorial.css`, `map/`, `deck/`, `apply_kit.py`) is the single source of colors, type, spacing and map assets. Start from `kit-reference.md`, which lists the components and the kit behaviour that surprises people; open `v1.css` only to debug one rule, and never copy it into a page. In Python get colors from `python scripts/tokens.py --style editorial` instead of typing hex values.
+
+## When the looks were decided
+
+- 2026-10-03: the report house style, with `editorial` as the default for data.
+- 2026-10-14: its fonts revised to one system sans.
+- 2026-11-17: the look follows the purpose, report or showcase.

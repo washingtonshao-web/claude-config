@@ -59,7 +59,7 @@ Skills for all three agents
 - Rarely used skills: ai-config `skills/on-demand/<name>/SKILL.md`; read it when I name one.
 - Before changing what my standing instructions (CLAUDE.md, AGENTS.md, GEMINI.md) say or when they are loaded, show me the proposed changes and their effect, and wait for my agreement. Apply an approved change consistently without asking again.
 - Never edit skills a vendor installer refreshes (HyperFrames and its workflows); put local overrides in this file instead.
-- 出图不用 Sub2API，只用 ChatGPT 订阅账号。
+- 出图先走 Sub2API 内网，不通时才用 ChatGPT 订阅账号。
 - HyperFrames music: make it with the google-gen skill (Flow Music) before HeyGen or stock music.
 - Generated video clips (HyperFrames media-use, three.js packs, any skill): Flow first, then the GPU pool, through media-pipeline `mp.flow_batch`; frame rate, clip length, takes and holds follow the media-standard skill. Paid video APIs (HeyGen video, Gemini, Vertex) only when I ask.
 - 3D models can use the `tripo` skill.

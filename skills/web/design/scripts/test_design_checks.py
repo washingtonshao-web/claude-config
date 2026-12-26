@@ -1,102 +1,17 @@
-"""design_guard.py and page_check.py verdicts. No browser: pages and videos are small fakes.
+"""page_check.py verdicts. No browser: pages and videos are small fakes.
 
     python -B skills/shared/design/scripts/test_design_checks.py
 """
 import json
 import sys
-import tempfile
 import types
 import unittest
-from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import design_guard as dg
 import page_check as pc
-
-RULES = "---\nname: design\ndescription: short text that also stands in every skill list of the agent\n---\n\n# Design\n\n" \
-        "Pick the look from the purpose of the page before anything else is drawn.\n\n" \
-        "报告 opens with its finding, and the \"evidence\" stands next to it on the first screen of the page.\n"
-
-
-def row(kind, content, **more):
-    return json.dumps({"type": kind, "message": {"role": kind, "content": content}, **more}, ensure_ascii=False)
-
-
-def codex(kind, **payload):
-    return json.dumps({"type": "response_item", "payload": {"type": kind, **payload}}, ensure_ascii=False)
-
-
-class Guard(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
-        self.rules = self.dir / "SKILL.md"
-        self.rules.write_text(RULES, encoding="utf-8")
-        self.chat = self.dir / "chat.jsonl"
-        for target, name, value in ((dg, "RULES", self.rules), (dg.tempfile, "gettempdir", lambda: str(self.dir))):
-            p = mock.patch.object(target, name, value, create=True)
-            p.start()
-            self.addCleanup(p.stop)
-
-    def reminded(self, *rows, session="s1", **more):
-        self.chat.write_text("\n".join(rows) + "\n", encoding="utf-8")
-        event = {"tool_name": "Write", "tool_input": {"file_path": "a.html"}, "transcript_path": str(self.chat),
-                 "session_id": session, **more}
-        out = StringIO()
-        with mock.patch.object(dg.sys, "stdin", types.SimpleNamespace(buffer=types.SimpleNamespace(read=lambda: json.dumps(event).encode()))), \
-                mock.patch.dict(dg.os.environ), redirect_stdout(out):
-            dg.os.environ.pop("DESIGN_GUARD_OFF", None)
-            dg.main()
-        return bool(out.getvalue())
-
-    def test_a_path_a_list_a_reminder_or_a_failed_read_is_not_reading(self):
-        for rows in ([codex("message", role="developer", content=[{"text": "design: ... (~/.codex/skills/design/SKILL.md)"}])],
-                     [codex("message", role="developer", content=[{"text": dg.CODEX_REMINDER}])],
-                     [codex("function_call", arguments="cat ~/.codex/skills/design/SKILL.md"),
-                      codex("function_call_output", output="cat: skills/design/SKILL.md: No such file or directory")],
-                     ['{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"design"}}]}}'],
-                     [row("assistant", RULES)]):
-            with self.subTest(rows=rows[0][:90]):
-                self.assertTrue(self.reminded(*rows))
-
-    def test_the_text_itself_counts(self):
-        numbered = "\n".join(f"{i}\t{line}" for i, line in enumerate(RULES.splitlines(), 1))
-        half = RULES.index("报告")
-        for name, rows in {"skill": [row("user", [{"type": "text", "text": "Base directory for this skill: X\n\n" + RULES.split("---\n")[2]}], isMeta=True)],
-                           "read": [row("user", [{"type": "tool_result", "content": numbered}])],
-                           "codex, in two parts": [codex("custom_tool_call_output", output=[{"text": RULES[:half]}]),
-                                                   codex("function_call_output", output=RULES[half:])]}.items():
-            with self.subTest(name):
-                self.assertFalse(self.reminded(*rows, session=name))
-
-    def test_part_of_the_text_is_not_the_text(self):
-        self.assertTrue(self.reminded(row("user", RULES[:RULES.index("报告")])))
-
-    def test_changed_rules_are_read_again(self):
-        read = row("user", RULES)
-        self.assertFalse(self.reminded(read))
-        self.rules.write_text(RULES + "\nA film page names the file it plays and says whether it has sound.\n", encoding="utf-8")
-        self.assertTrue(self.reminded(read))
-
-    def test_no_session_id_keeps_no_record(self):
-        self.assertFalse(self.reminded(row("user", RULES), session=""))
-        self.assertTrue(self.reminded(row("user", "hello"), session=""))
-
-    def test_a_subagent_that_read_it_is_not_reminded_and_does_not_speak_for_the_session(self):
-        own = self.dir / "chat/subagents/agent-a1.jsonl"
-        own.parent.mkdir(parents=True)
-        own.write_text(row("user", RULES), encoding="utf-8")
-        self.assertFalse(self.reminded(row("user", "hello"), agent_id="a1"))
-        self.assertTrue(self.reminded(row("user", "hello")))
-
-    def test_the_real_rules_can_be_recognised(self):
-        text = (Path(dg.__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8")
-        self.assertGreater(len(dg.fingerprints(text)), 20)
-        self.assertTrue(dg.was_read(row("user", text).encode(), dg.fingerprints(text)))
 
 
 class Video:
